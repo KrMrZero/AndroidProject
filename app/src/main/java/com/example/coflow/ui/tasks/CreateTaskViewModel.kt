@@ -334,13 +334,18 @@ class CreateTaskViewModel(
     }
 
     fun confirmAssigneeSelection(assignees: List<Assignee>) {
-        _state.update { it.copy(assignees = assignees, pendingAssigneeIds = emptySet()) }
+        _state.update {
+            it.copy(
+                assignees = assignees,
+                pendingAssigneeIds = assignees.map { a -> a.id }.toSet(),
+            )
+        }
     }
 
     fun cancelAssigneeSelection() {
         _state.update {
             it.copy(
-                pendingAssigneeIds = emptySet(),
+                pendingAssigneeIds = it.assignees.map { a -> a.id }.toSet(),
                 assigneeSearchQuery = "",
             )
         }
