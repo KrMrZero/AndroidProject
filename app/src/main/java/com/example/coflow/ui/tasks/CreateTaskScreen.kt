@@ -1,5 +1,6 @@
 package com.example.coflow.ui.tasks
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,8 +15,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -42,8 +45,28 @@ fun CreateTaskScreen(
     onNavigateToProject: () -> Unit,
     onNavigateToDate: () -> Unit,
     onCreateTask: () -> Unit,
+    onClearError: () -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
+
+    val errorText =
+        when {
+            state.errorMessageResId != null && state.errorMessage != null ->
+                stringResource(state.errorMessageResId, state.errorMessage)
+            state.errorMessageResId != null ->
+                stringResource(state.errorMessageResId)
+            else -> state.errorMessage
+        }
+
+    // Показываем Toast при появлении/смене ошибки и сразу её сбрасываем,
+    // чтобы следующее нажатие с той же ошибкой снова показало Toast.
+    LaunchedEffect(errorText) {
+        if (errorText != null) {
+            Toast.makeText(context, errorText, Toast.LENGTH_SHORT).show()
+            onClearError()
+        }
+    }
 
     BackHandler(onBack = onBackClick)
 
@@ -164,6 +187,7 @@ fun CreateTaskRoute(
             onNavigateToProject() },
         onNavigateToDate = onNavigateToDate,
         onCreateTask = { viewModel.onCreateTask(onTaskCreated) },
+        onClearError = viewModel::clearError
     )
 }
 

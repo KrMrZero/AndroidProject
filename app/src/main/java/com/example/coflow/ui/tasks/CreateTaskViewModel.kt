@@ -409,10 +409,16 @@ class CreateTaskViewModel(
             return
         }
 
+        if (current.selectedProjectId.isBlank()) {
+            _state.update { it.copy(errorMessageResId = R.string.error_empty_task_project) }
+            return
+        }
+
         _state.update {
             it.copy(
                 isSubmitting = true,
                 errorMessage = null,
+                errorMessageResId = null,
             )
         }
 

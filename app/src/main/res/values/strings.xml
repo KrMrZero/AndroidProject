@@ -97,6 +97,7 @@
     <string name="error_empty_project_title">Название проекта не может быть пустым</string>
     <string name="error_create_project">Ошибка создания проекта</string>
 
+    <string name="error_empty_task_project">Бро, выбери проект, пж</string>
     <!-- Группы -->
     <string name="tasks_group_planned">К исполнению</string>
     <string name="tasks_group_active">В процессе</string>

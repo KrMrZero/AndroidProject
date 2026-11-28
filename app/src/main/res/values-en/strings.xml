@@ -88,6 +88,7 @@
     <string name="error_empty_project_title">Project title cannot be empty</string>
     <string name="error_create_project">Error creating project</string>
 
+    <string name="error_empty_task_project">Bro, select project, please</string>
     <!-- Группы -->
     <string name="error_not_authorized">User not logged in</string>
     <string name="error_load_projects">Error loading projects</string>
