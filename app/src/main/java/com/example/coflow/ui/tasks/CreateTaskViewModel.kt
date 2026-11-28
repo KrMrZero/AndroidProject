@@ -278,6 +278,10 @@ class CreateTaskViewModel(
         }
     }
 
+    public fun refreshProjects(){
+        loadProjects()
+    }
+
     private fun getInitials(name: String): String {
         val parts = name.trim().split("\\s+".toRegex()).filter { it.isNotBlank() }
         return when {

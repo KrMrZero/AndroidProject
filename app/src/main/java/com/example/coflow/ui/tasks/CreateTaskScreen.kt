@@ -47,8 +47,13 @@ fun CreateTaskScreen(
 
     BackHandler(onBack = onBackClick)
 
-    Box(modifier = Modifier.fillMaxSize().background(coFlowTasksBackgroundBrush())) {
-        Column(modifier = Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = CoFlowSpacing.ScreenHorizontal)) {
+    Box(modifier = Modifier
+        .fillMaxSize()
+        .background(coFlowTasksBackgroundBrush())) {
+        Column(modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding()
+            .padding(horizontal = CoFlowSpacing.ScreenHorizontal)) {
             // Заголовок экрана создания задачи
             CoFlowScreenHeader(
                 title = stringResource(R.string.create_task_header),
@@ -60,7 +65,10 @@ fun CreateTaskScreen(
 
             // Скроллящаяся форма
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Название задачи
@@ -151,7 +159,9 @@ fun CreateTaskRoute(
         onTitleChange = viewModel::onTitleChange,
         onDescriptionChange = viewModel::onDescriptionChange,
         onNavigateToAssignees = onNavigateToAssignees,
-        onNavigateToProject = onNavigateToProject,
+        onNavigateToProject = {
+            viewModel.refreshProjects()
+            onNavigateToProject() },
         onNavigateToDate = onNavigateToDate,
         onCreateTask = { viewModel.onCreateTask(onTaskCreated) },
     )
