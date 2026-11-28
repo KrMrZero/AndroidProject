@@ -465,6 +465,7 @@ class CreateTaskViewModel(
                             dueDate = current.dueDate.trim(),
                         ),
                     )
+                    resetForm()
                 },
                 onFailure = { error ->
                     _state.update {
@@ -481,6 +482,12 @@ class CreateTaskViewModel(
 
     fun clearError() {
         _state.update { it.copy(errorMessage = null) }
+    }
+
+    fun resetForm() {
+        _state.value = CreateTaskUiState()
+        loadAssignees()
+        loadProjects()
     }
 
     /**
