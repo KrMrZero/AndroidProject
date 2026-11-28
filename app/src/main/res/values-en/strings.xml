@@ -25,6 +25,7 @@
 
     <string name="auth_label_password">Password</string>
     <string name="auth_placeholder_password">At least 8 characters</string>
+    <string name="auth_placeholder_password_for_authorization_not_for_registration">Enter the password</string>
 
     <string name="auth_label_confirm_password">Confirm password</string>
     <string name="auth_placeholder_confirm_password">Enter password again</string>
