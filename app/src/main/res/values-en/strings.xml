@@ -89,6 +89,7 @@
     <string name="error_create_project">Error creating project</string>
 
     <string name="error_empty_task_project">Bro, select project, please</string>
+    <string name="error_empty_task_due_date">Deadline not selected</string>
     <!-- Группы -->
     <string name="error_not_authorized">User not logged in</string>
     <string name="error_load_projects">Error loading projects</string>

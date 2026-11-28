@@ -414,6 +414,11 @@ class CreateTaskViewModel(
             return
         }
 
+        if (current.dueDate.isBlank()) {
+            _state.update { it.copy(errorMessageResId = R.string.error_empty_task_due_date) }
+            return
+        }
+
         _state.update {
             it.copy(
                 isSubmitting = true,
