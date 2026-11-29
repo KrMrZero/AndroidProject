@@ -278,6 +278,10 @@ class CreateTaskViewModel(
         }
     }
 
+    public fun refreshProjects(){
+        loadProjects()
+    }
+
     private fun getInitials(name: String): String {
         val parts = name.trim().split("\\s+".toRegex()).filter { it.isNotBlank() }
         return when {
@@ -330,13 +334,18 @@ class CreateTaskViewModel(
     }
 
     fun confirmAssigneeSelection(assignees: List<Assignee>) {
-        _state.update { it.copy(assignees = assignees, pendingAssigneeIds = emptySet()) }
+        _state.update {
+            it.copy(
+                assignees = assignees,
+                pendingAssigneeIds = assignees.map { a -> a.id }.toSet(),
+            )
+        }
     }
 
     fun cancelAssigneeSelection() {
         _state.update {
             it.copy(
-                pendingAssigneeIds = emptySet(),
+                pendingAssigneeIds = it.assignees.map { a -> a.id }.toSet(),
                 assigneeSearchQuery = "",
             )
         }
@@ -400,10 +409,21 @@ class CreateTaskViewModel(
             return
         }
 
+        if (current.selectedProjectId.isBlank()) {
+            _state.update { it.copy(errorMessageResId = R.string.error_empty_task_project) }
+            return
+        }
+
+        if (current.dueDate.isBlank()) {
+            _state.update { it.copy(errorMessageResId = R.string.error_empty_task_due_date) }
+            return
+        }
+
         _state.update {
             it.copy(
                 isSubmitting = true,
                 errorMessage = null,
+                errorMessageResId = null,
             )
         }
 
@@ -445,6 +465,7 @@ class CreateTaskViewModel(
                             dueDate = current.dueDate.trim(),
                         ),
                     )
+                    resetForm()
                 },
                 onFailure = { error ->
                     _state.update {
@@ -461,6 +482,12 @@ class CreateTaskViewModel(
 
     fun clearError() {
         _state.update { it.copy(errorMessage = null) }
+    }
+
+    fun resetForm() {
+        _state.value = CreateTaskUiState()
+        loadAssignees()
+        loadProjects()
     }
 
     /**
