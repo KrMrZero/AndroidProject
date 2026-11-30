@@ -305,7 +305,9 @@ class MainActivity : ComponentActivity() {
                                                 navController.safePopBackStack()
                                             },
                                             onProjectDeleted = {
-                                                navController.safePopBackStack()
+                                                // Проект удалён: экран деталей и редактирования
+                                                // больше не актуальны — возвращаемся к списку.
+                                                navController.backToProjects()
                                             },
                                             onAddParticipantClick = {
                                                 navController.navigate("add_project_participant?projectId=$projectId")
@@ -820,6 +822,16 @@ class MainActivity : ComponentActivity() {
             previousBackStackEntry != null
         ) {
             popBackStack()
+        }
+    }
+
+    /**
+     * Возврат к списку проектов, минуя экраны удалённого проекта
+     * (детали и редактирование остаются в стеке после удаления).
+     */
+    private fun NavHostController.backToProjects() {
+        if (!popBackStack(Screen.PROJECTS, inclusive = false)) {
+            navigateToTab(Screen.PROJECTS)
         }
     }
 }
