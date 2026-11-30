@@ -52,11 +52,17 @@ fun CreateTaskScreen(
 
     val errorText =
         when {
-            state.errorMessageResId != null && state.errorMessage != null ->
+            state.errorMessageResId != null && state.errorMessage != null -> {
                 stringResource(state.errorMessageResId, state.errorMessage)
-            state.errorMessageResId != null ->
+            }
+
+            state.errorMessageResId != null -> {
                 stringResource(state.errorMessageResId)
-            else -> state.errorMessage
+            }
+
+            else -> {
+                state.errorMessage
+            }
         }
 
     // Показываем Toast при появлении/смене ошибки и сразу её сбрасываем,
@@ -70,13 +76,19 @@ fun CreateTaskScreen(
 
     BackHandler(onBack = onBackClick)
 
-    Box(modifier = Modifier
-        .fillMaxSize()
-        .background(coFlowTasksBackgroundBrush())) {
-        Column(modifier = Modifier
-            .fillMaxSize()
-            .navigationBarsPadding()
-            .padding(horizontal = CoFlowSpacing.ScreenHorizontal)) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(coFlowTasksBackgroundBrush()),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
+                    .padding(horizontal = CoFlowSpacing.ScreenHorizontal),
+        ) {
             // Заголовок экрана создания задачи
             CoFlowScreenHeader(
                 title = stringResource(R.string.create_task_header),
@@ -88,10 +100,11 @@ fun CreateTaskScreen(
 
             // Скроллящаяся форма
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Название задачи
@@ -123,15 +136,17 @@ fun CreateTaskScreen(
                     onClick = { onNavigateToAssignees() },
                 )
 
-                // Проект
+                // Проект. Если задача создаётся внутри проекта, поле
+                // заблокировано и показывает этот проект.
                 CoFlowGlassTextField(
                     value = state.project,
                     onValueChange = { },
                     label = stringResource(R.string.creation_task_project_label),
                     placeholder = stringResource(R.string.creation_task_project_placeholder),
                     leadingIcon = "folder",
-                    trailingIcon = "chevron",
+                    trailingIcon = if (state.isProjectLocked) null else "chevron",
                     onClick = { onNavigateToProject() },
+                    enabled = !state.isProjectLocked,
                 )
 
                 // Дата окончания
@@ -167,6 +182,7 @@ fun CreateTaskScreen(
 
 @Composable
 fun CreateTaskRoute(
+    projectId: String = "",
     onBackClick: () -> Unit,
     onTaskCreated: (CreateTaskFormData) -> Unit,
     onNavigateToAssignees: () -> Unit,
@@ -174,6 +190,11 @@ fun CreateTaskRoute(
     onNavigateToDate: () -> Unit,
     viewModel: CreateTaskViewModel = viewModel(),
 ) {
+    // Задача, созданная из экрана проекта, сразу привязана к этому проекту.
+    LaunchedEffect(projectId) {
+        viewModel.presetProject(projectId)
+    }
+
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     CreateTaskScreen(
@@ -184,10 +205,11 @@ fun CreateTaskRoute(
         onNavigateToAssignees = onNavigateToAssignees,
         onNavigateToProject = {
             viewModel.refreshProjects()
-            onNavigateToProject() },
+            onNavigateToProject()
+        },
         onNavigateToDate = onNavigateToDate,
         onCreateTask = { viewModel.onCreateTask(onTaskCreated) },
-        onClearError = viewModel::clearError
+        onClearError = viewModel::clearError,
     )
 }
 

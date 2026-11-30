@@ -72,11 +72,15 @@ import com.example.coflow.ui.theme.coFlowBackgroundBrush
 
 object Screen {
     const val TASKS = "tasks"
-    const val CREATE_TASK = "create_task"
+
+    // projectId != "" — задача создаётся внутри конкретного проекта.
+    const val CREATE_TASK = "create_task?projectId={projectId}"
     const val CHOOSE_ASSIGNEE = "choose_assignee"
     const val CHOOSE_PROJECT = "choose_project"
     const val CHOOSE_DATE = "choose_date"
-    const val TASK_DETAIL = "task_detail/{taskId}"
+
+    // projectId != "" — экран открыт со страницы конкретного проекта.
+    const val TASK_DETAIL = "task_detail/{taskId}?projectId={projectId}"
     const val PROJECTS = "projects"
     const val PROJECT_DETAIL = "project_detail/{projectId}"
     const val CREATE_PROJECT = "create_project"
@@ -96,6 +100,8 @@ object Screen {
     const val ADD_PROJECT_PARTICIPANT = "add_project_participant?projectId={projectId}"
 
     fun addProjectParticipant(projectId: String = "") = "add_project_participant?projectId=$projectId"
+
+    fun createTask(projectId: String = "") = "create_task?projectId=$projectId"
 }
 
 class MainActivity : ComponentActivity() {
@@ -210,7 +216,7 @@ class MainActivity : ComponentActivity() {
                                     composable(Screen.TASKS) {
                                         TasksRoute(
                                             viewModel = tasksViewModel,
-                                            onNavigateToCreateTask = { navController.navigate(Screen.CREATE_TASK) },
+                                            onNavigateToCreateTask = { navController.navigate(Screen.createTask()) },
                                             onNavigateToTaskDetail = { taskId ->
                                                 navController.navigate("task_detail/$taskId")
                                             },
@@ -318,11 +324,16 @@ class MainActivity : ComponentActivity() {
                                                 },
                                             ),
                                     ) { backStackEntry ->
+                                        val projectId =
+                                            backStackEntry.arguments
+                                                ?.getString("projectId")
+                                                .orEmpty()
+
                                         ProjectTasksRoute(
                                             onBackClick = { navController.safePopBackStack() },
-                                            onNavigateToCreateTask = { navController.navigate("create_task") },
+                                            onNavigateToCreateTask = { navController.navigate(Screen.createTask(projectId)) },
                                             onNavigateToTaskDetail = { taskId ->
-                                                navController.navigate("task_detail/$taskId")
+                                                navController.navigate("task_detail/$taskId?projectId=$projectId")
                                             },
                                             onNavigateToTasks = { navController.navigateToTab(Screen.TASKS) },
                                             onNavigateToProjects = { navController.safePopBackStack() },
@@ -439,13 +450,19 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
 
-                                    // Просмотр задачи
+                                    // Просмотр задачи.
+                                    // projectId != "" — задача открыта из конкретного проекта.
                                     composable(
                                         route = Screen.TASK_DETAIL,
                                         arguments =
                                             listOf(
                                                 navArgument("taskId") {
                                                     type = NavType.StringType
+                                                },
+                                                navArgument("projectId") {
+                                                    type = NavType.StringType
+                                                    defaultValue = ""
+                                                    nullable = true
                                                 },
                                             ),
                                     ) {
@@ -455,9 +472,27 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
 
-                                    // Создание задачи
-                                    composable(Screen.CREATE_TASK) {
+                                    // Создание задачи.
+                                    // Если пришли из конкретного проекта, projectId не пустой:
+                                    // проект подставляется автоматически и блокируется.
+                                    composable(
+                                        route = Screen.CREATE_TASK,
+                                        arguments =
+                                            listOf(
+                                                navArgument("projectId") {
+                                                    type = NavType.StringType
+                                                    defaultValue = ""
+                                                    nullable = true
+                                                },
+                                            ),
+                                    ) { backStackEntry ->
+                                        val projectId =
+                                            backStackEntry.arguments
+                                                ?.getString("projectId")
+                                                .orEmpty()
+
                                         CreateTaskRoute(
+                                            projectId = projectId,
                                             onBackClick = {
                                                 // При выходе из окна создания задачи (отмена)
                                                 // сбрасываем форму целиком.
@@ -487,7 +522,20 @@ class MainActivity : ComponentActivity() {
                                     ) { backStackEntry ->
                                         val taskId =
                                             backStackEntry.arguments?.getString("taskId").orEmpty()
+
+                                        // Если предыдущий экран — просмотр задачи из проекта,
+                                        // значит редактирование открыто «внутри проекта»:
+                                        // поле проекта блокируем.
+                                        val lockedProjectId =
+                                            remember(backStackEntry) {
+                                                navController.previousBackStackEntry
+                                                    ?.arguments
+                                                    ?.getString("projectId")
+                                                    .orEmpty()
+                                            }
+
                                         EditTaskRoute(
+                                            lockedProjectId = lockedProjectId,
                                             onNavigateBack = { navController.safePopBackStack() },
                                             onTaskSaved = {
                                                 tasksViewModel.refresh()

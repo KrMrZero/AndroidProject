@@ -71,6 +71,8 @@ data class CreateTaskUiState(
     // --- Проект ---
     val selectedProjectId: String = "",
     val project: String = "",
+    // true, если задача создаётся внутри проекта: поле проекта заблокировано.
+    val isProjectLocked: Boolean = false,
     override val allProjects: List<String> = emptyList(),
     override val allProjectItems: List<ProjectItem> = emptyList(),
     override val projectSearchQuery: String = "",
@@ -402,6 +404,8 @@ class CreateTaskViewModel(
     }
 
     fun confirmProjectSelection(project: String) {
+        // Внутри проекта проект зафиксирован — менять его нельзя.
+        if (_state.value.isProjectLocked) return
         val matchedItem = _state.value.allProjectItems.firstOrNull { it.id == project || it.title == project }
         val finalTitle = matchedItem?.title ?: project
         val finalId = matchedItem?.id ?: _state.value.pendingProjectId
@@ -513,6 +517,44 @@ class CreateTaskViewModel(
                     }
                 },
             )
+        }
+    }
+
+    /**
+     * Фиксирует проект, внутри которого создаётся задача: поле проекта
+     * становится неактивным и сразу показывает этот проект.
+     *
+     * Пустой [projectId] снимает фиксацию (обычное создание из списка задач).
+     */
+    fun presetProject(projectId: String) {
+        val normalizedId = projectId.trim()
+        if (normalizedId.isBlank()) {
+            if (_state.value.isProjectLocked) resetForm()
+            return
+        }
+        if (_state.value.isProjectLocked && _state.value.selectedProjectId == normalizedId) return
+
+        viewModelScope.launch {
+            val projectTitle =
+                projectRepository
+                    .getById(normalizedId)
+                    .getOrNull()
+                    ?.title
+                    .orEmpty()
+            _state.update {
+                it.copy(
+                    selectedProjectId = normalizedId,
+                    project = projectTitle,
+                    pendingProject = projectTitle,
+                    pendingProjectId = normalizedId,
+                    isProjectLocked = true,
+                    projectSearchQuery = "",
+                    errorMessage = null,
+                    errorMessageResId = null,
+                )
+            }
+            // Исполнителей показываем только из этого проекта.
+            loadAssignees(normalizedId)
         }
     }
 
