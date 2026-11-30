@@ -291,10 +291,16 @@ class FirebaseAuthRepositoryImpl(
                         ownershipTransfers[projectId] = otherAdmins.first()
                     }
                 }
+
                 // Пользователь — последний админ, но в проекте ещё есть люди.
-                hasOtherMembers -> blockingTitles += project.title
+                hasOtherMembers -> {
+                    blockingTitles += project.title
+                }
+
                 // Кроме пользователя в проекте никого нет.
-                else -> projectIdsToDelete += projectId
+                else -> {
+                    projectIdsToDelete += projectId
+                }
             }
         }
 

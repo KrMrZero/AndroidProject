@@ -176,11 +176,11 @@ fun AuthScreen(
                     label = stringResource(R.string.auth_label_password),
                     placeholder =
                         stringResource(
-                            if(state.mode == AuthMode.REGISTER) {
+                            if (state.mode == AuthMode.REGISTER) {
                                 R.string.auth_placeholder_password
                             } else {
                                 R.string.auth_placeholder_password_for_authorization_not_for_registration
-                            }
+                            },
                         ),
                     visualTransformation = PasswordVisualTransformation(),
                     isError = state.passwordError != null,

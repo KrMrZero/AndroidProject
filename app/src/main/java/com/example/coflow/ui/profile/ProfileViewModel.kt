@@ -144,7 +144,7 @@ class ProfileViewModel(
 
         viewModelScope.launch {
             when (val result = authRepository.deleteAccount(password)) {
-                is DeleteAccountResult.Success ->
+                is DeleteAccountResult.Success -> {
                     _state.update {
                         it.copy(
                             isDeletingAccount = false,
@@ -152,16 +152,18 @@ class ProfileViewModel(
                             isAccountDeleted = true,
                         )
                     }
+                }
 
-                is DeleteAccountResult.Blocked ->
+                is DeleteAccountResult.Blocked -> {
                     _state.update {
                         it.copy(
                             isDeletingAccount = false,
                             deletionBlockedProjectTitles = result.projectTitles,
                         )
                     }
+                }
 
-                is DeleteAccountResult.Failure ->
+                is DeleteAccountResult.Failure -> {
                     _state.update {
                         it.copy(
                             isDeletingAccount = false,
@@ -169,6 +171,7 @@ class ProfileViewModel(
                             deleteAccountErrorResId = if (result.message.isBlank()) R.string.profile_error_delete else null,
                         )
                     }
+                }
             }
         }
     }

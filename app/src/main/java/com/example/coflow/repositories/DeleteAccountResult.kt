@@ -17,8 +17,12 @@ sealed interface DeleteAccountResult {
      *
      * @property projectTitles названия проектов, где нужно назначить нового админа.
      */
-    data class Blocked(val projectTitles: List<String>) : DeleteAccountResult
+    data class Blocked(
+        val projectTitles: List<String>,
+    ) : DeleteAccountResult
 
     /** Удалить не удалось (неверный пароль, нет сети и т. п.). */
-    data class Failure(val message: String) : DeleteAccountResult
+    data class Failure(
+        val message: String,
+    ) : DeleteAccountResult
 }
