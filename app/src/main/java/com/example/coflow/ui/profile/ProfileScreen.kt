@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -50,6 +51,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.coflow.R
 import com.example.coflow.ui.components.CoFlowGlassCard
 import com.example.coflow.ui.components.CoFlowScreenHeader
 import com.example.coflow.ui.components.NotificationBell
@@ -137,10 +139,10 @@ fun ProfileRoute(
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            title = { Text(text = "Выйти из аккаунта?", color = CoFlowColors.TextPrimary) },
+            title = { Text(text = stringResource(R.string.profile_logout_dialog_title), color = CoFlowColors.TextPrimary) },
             text = {
                 Text(
-                    text = "Данные профиля сохранятся. Для продолжения работы нужно будет войти снова.",
+                    text = stringResource(R.string.profile_logout_dialog_message),
                     fontSize = 13.sp,
                     color = CoFlowColors.TextSecondary,
                 )
@@ -152,12 +154,12 @@ fun ProfileRoute(
                         viewModel.logout()
                     },
                 ) {
-                    Text(text = "Выйти", color = CoFlowColors.Blue)
+                    Text(text = stringResource(R.string.profile_logout_confirm), color = CoFlowColors.Blue)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text(text = "Отмена", color = CoFlowColors.TextSecondary)
+                    Text(text = stringResource(R.string.common_cancel), color = CoFlowColors.TextSecondary)
                 }
             },
             containerColor = Color(0xFFF4F7FF),
@@ -174,13 +176,11 @@ fun ProfileRoute(
                     viewModel.consumeDeleteAccountError()
                 }
             },
-            title = { Text(text = "Удалить аккаунт?", color = CoFlowColors.TextPrimary) },
+            title = { Text(text = stringResource(R.string.profile_delete_dialog_title), color = CoFlowColors.TextPrimary) },
             text = {
                 Column {
                     Text(
-                        text =
-                            "Профиль и участие в проектах будут удалены безвозвратно. " +
-                                "Это действие нельзя отменить. Для подтверждения введите пароль.",
+                        text = stringResource(R.string.profile_delete_dialog_message),
                         fontSize = 13.sp,
                         color = CoFlowColors.TextSecondary,
                     )
@@ -191,8 +191,8 @@ fun ProfileRoute(
                             deletePassword = it
                             viewModel.consumeDeleteAccountError()
                         },
-                        label = "Пароль",
-                        placeholder = "Введите пароль",
+                        label = stringResource(R.string.profile_delete_password_label),
+                        placeholder = stringResource(R.string.profile_delete_password_placeholder),
                         leadingIcon = Icons.Outlined.Lock,
                         isError = state.deleteAccountError != null,
                         supportingText = state.deleteAccountError,
@@ -207,7 +207,10 @@ fun ProfileRoute(
                     enabled = !state.isDeletingAccount && deletePassword.isNotBlank(),
                 ) {
                     Text(
-                        text = if (state.isDeletingAccount) "Удаление..." else "Удалить",
+                        text =
+                            stringResource(
+                                if (state.isDeletingAccount) R.string.profile_delete_in_progress else R.string.profile_delete_confirm,
+                            ),
                         color = CoFlowColors.Error,
                     )
                 }
@@ -221,7 +224,7 @@ fun ProfileRoute(
                     },
                     enabled = !state.isDeletingAccount,
                 ) {
-                    Text(text = "Отмена", color = CoFlowColors.Blue)
+                    Text(text = stringResource(R.string.common_cancel), color = CoFlowColors.Blue)
                 }
             },
             containerColor = Color(0xFFF4F7FF),
@@ -251,8 +254,8 @@ fun ProfileScreen(
                     .padding(horizontal = CoFlowSpacing.ScreenHorizontal),
         ) {
             CoFlowScreenHeader(
-                title = "Мой профиль",
-                subtitle = "Личные данные и настройки",
+                title = stringResource(R.string.profile_header),
+                subtitle = stringResource(R.string.profile_subtitle),
                 trailingContent = {
                     NotificationBell(
                         hasUnread = hasUnreadNotifications,
@@ -280,7 +283,7 @@ fun ProfileScreen(
                 // Действия с аккаунтом
                 CoFlowGlassCard(modifier = Modifier.fillMaxWidth()) {
                     ProfileMenuRow(
-                        title = "Выйти из аккаунта",
+                        title = stringResource(R.string.profile_action_logout),
                         onClick = onLogoutClick,
                         trailing = { ProfileIconBadge(icon = Icons.AutoMirrored.Outlined.Logout) },
                     )
@@ -289,7 +292,7 @@ fun ProfileScreen(
                 // Удаление аккаунта
                 CoFlowGlassCard(modifier = Modifier.fillMaxWidth()) {
                     ProfileMenuRow(
-                        title = "Удалить аккаунт",
+                        title = stringResource(R.string.profile_action_delete),
                         leadingIcon = Icons.Outlined.DeleteOutline,
                         iconTint = CoFlowColors.Error,
                         titleColor = CoFlowColors.Error,
@@ -357,7 +360,7 @@ private fun ProfileUserCard(
                     )
                 } else {
                     Text(
-                        text = name.ifBlank { "Пользователь" },
+                        text = name.ifBlank { stringResource(R.string.profile_fallback_name) },
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = CoFlowColors.TextPrimary,
@@ -366,7 +369,7 @@ private fun ProfileUserCard(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = email.ifBlank { "Почта не указана" },
+                        text = email.ifBlank { stringResource(R.string.profile_no_email) },
                         fontSize = 12.sp,
                         color = CoFlowColors.TextSecondary,
                         maxLines = 1,

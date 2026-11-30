@@ -2,6 +2,7 @@ package com.example.coflow.ui.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.coflow.R
 import com.example.coflow.repositories.AuthRepository
 import com.example.coflow.repositories.FirebaseAuthRepositoryImpl
 import com.example.coflow.repositories.FirebaseUserRepositoryImpl
@@ -33,7 +34,9 @@ data class EditProfileUiState(
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val nameError: String? = null,
+    val nameErrorResId: Int? = null,
     val errorMessage: String? = null,
+    val errorMessageResId: Int? = null,
     val isSaved: Boolean = false,
 ) {
     val canSave: Boolean
@@ -61,14 +64,13 @@ class EditProfileViewModel(
     /** Подставляет текущие имя и почту пользователя в форму. */
     fun loadProfile() {
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, errorMessage = null) }
-
+            _state.update { it.copy(isLoading = true, errorMessage = null, errorMessageResId = null) }
             val uid = authRepository.getCurrentUserUid()
             if (uid.isNullOrBlank()) {
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = "Пользователь не авторизован",
+                        errorMessageResId = R.string.edit_profile_error_not_authorized,
                     )
                 }
                 return@launch
@@ -89,7 +91,8 @@ class EditProfileViewModel(
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = error.message ?: "Не удалось загрузить профиль",
+                            errorMessage = error.message,
+                            errorMessageResId = if (error.message == null) R.string.edit_profile_error_load else null,
                         )
                     }
                 }
@@ -97,26 +100,24 @@ class EditProfileViewModel(
     }
 
     fun onNameChange(value: String) {
-        _state.update { it.copy(name = value, nameError = null, errorMessage = null) }
+        _state.update { it.copy(name = value, nameError = null, nameErrorResId = null, errorMessage = null, errorMessageResId = null) }
     }
 
     /** Проверяет имя и сохраняет его в Firestore. Почта не меняется. */
     fun onSaveClick() {
         val name = _state.value.name.trim()
-        val nameError = if (name.isBlank()) "Введите имя" else null
-
-        if (nameError != null) {
-            _state.update { it.copy(nameError = nameError) }
+        if (name.isBlank()) {
+            _state.update { it.copy(nameErrorResId = R.string.edit_profile_name_empty) }
             return
         }
 
         val uid = authRepository.getCurrentUserUid()
         if (uid.isNullOrBlank()) {
-            _state.update { it.copy(errorMessage = "Пользователь не авторизован") }
+            _state.update { it.copy(errorMessageResId = R.string.edit_profile_error_not_authorized) }
             return
         }
 
-        _state.update { it.copy(isSaving = true, errorMessage = null) }
+        _state.update { it.copy(isSaving = true, errorMessage = null, errorMessageResId = null) }
 
         viewModelScope.launch {
             userRepository
@@ -135,7 +136,8 @@ class EditProfileViewModel(
                     _state.update {
                         it.copy(
                             isSaving = false,
-                            errorMessage = error.message ?: "Не удалось сохранить профиль",
+                            errorMessage = error.message,
+                            errorMessageResId = if (error.message == null) R.string.edit_profile_error_save else null,
                         )
                     }
                 }
