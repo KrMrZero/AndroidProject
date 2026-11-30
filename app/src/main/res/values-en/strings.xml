@@ -252,4 +252,66 @@
     <string name="change_role">Change role</string>
     <string name="delete_member">Delete</string>
 
+
+    <!-- ===== Common strings ===== -->
+    <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
+
+
+    <!-- ===== "My profile" screen ===== -->
+    <string name="profile_header">My profile</string>
+    <string name="profile_subtitle">Personal data and settings</string>
+    <string name="profile_action_logout">Log out</string>
+    <string name="profile_action_delete">Delete account</string>
+    <string name="profile_fallback_name">User</string>
+    <string name="profile_no_email">Email not specified</string>
+
+    <!-- Log out dialog -->
+    <string name="profile_logout_dialog_title">Log out?</string>
+    <string name="profile_logout_dialog_message">Your profile data will be saved. You will need to sign in again to continue.</string>
+    <string name="profile_logout_confirm">Log out</string>
+
+    <!-- Delete account dialog -->
+    <string name="profile_delete_dialog_title">Delete account?</string>
+    <string name="profile_delete_dialog_message">Your profile and project participation will be permanently deleted. This action cannot be undone. Enter your password to confirm.</string>
+    <string name="profile_delete_password_label">Password</string>
+    <string name="profile_delete_password_placeholder">Enter password</string>
+    <string name="profile_delete_confirm">Delete</string>
+    <string name="profile_delete_in_progress">Deleting…</string>
+
+    <!-- Profile errors -->
+    <string name="profile_error_not_authorized">User not authorized</string>
+    <string name="profile_error_load">Failed to load profile</string>
+    <string name="profile_error_logout">Failed to log out</string>
+    <string name="profile_error_delete">Failed to delete account</string>
+
+
+    <!-- ===== "Edit profile" screen ===== -->
+    <string name="edit_profile_header">Edit profile</string>
+    <string name="edit_profile_saved">Profile saved</string>
+    <string name="edit_profile_name_label">Username</string>
+    <string name="edit_profile_name_placeholder">Enter name</string>
+    <string name="edit_profile_email_label">Email</string>
+    <string name="edit_profile_email_placeholder">name@example.com</string>
+    <string name="edit_profile_email_readonly">Email cannot be changed</string>
+    <string name="edit_profile_save_button">Save changes</string>
+
+    <!-- Edit profile errors -->
+    <string name="edit_profile_name_empty">Enter a name</string>
+    <string name="edit_profile_error_not_authorized">User not authorized</string>
+    <string name="edit_profile_error_load">Failed to load profile</string>
+    <string name="edit_profile_error_save">Failed to save profile</string>
+
+
+    <!-- ===== "Notifications" screen ===== -->
+    <string name="notifications_header">Notifications</string>
+    <string name="notifications_empty">No notifications yet</string>
+    <string name="notifications_load_more">Show more</string>
+    <string name="notifications_mark_all_read">Mark all as read</string>
+    <string name="notifications_status_read">Read</string>
+    <string name="notifications_status_unread">Unread</string>
+
+    <!-- Notifications errors -->
+    <string name="notifications_error_load">Failed to load notifications</string>
+    <string name="notifications_error_load_more">Failed to load more</string>
 </resources>

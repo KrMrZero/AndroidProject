@@ -3,6 +3,7 @@ package com.example.coflow.ui.profile
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.coflow.R
 import com.example.coflow.models.NotificationModel
 import com.example.coflow.models.NotificationType
 import com.example.coflow.repositories.AuthRepository
@@ -52,6 +53,7 @@ data class NotificationsUiState(
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = false,
     val errorMessage: String? = null,
+    val errorMessageResId: Int? = null,
 ) {
     val hasUnread: Boolean
         get() = unreadCount > 0
@@ -179,9 +181,12 @@ class NotificationsViewModel(
                         _state.update {
                             it.copy(
                                 isLoading = false,
-                                errorMessage =
-                                    if (items.isEmpty()) {
-                                        error.message ?: "Не удалось загрузить уведомления"
+                                errorMessage = if (items.isEmpty()) error.message else null,
+                                errorMessageResId =
+                                    if (items.isEmpty() &&
+                                        error.message == null
+                                    ) {
+                                        R.string.notifications_error_load
                                     } else {
                                         null
                                     },
@@ -258,7 +263,8 @@ class NotificationsViewModel(
                         _state.update {
                             it.copy(
                                 isLoadingMore = false,
-                                errorMessage = error.message ?: "Не удалось загрузить ещё",
+                                errorMessage = error.message,
+                                errorMessageResId = if (error.message == null) R.string.notifications_error_load_more else null,
                             )
                         }
                     },
