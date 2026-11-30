@@ -215,13 +215,13 @@ class TaskDetailScreenViewModel(
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
 
-            // Правила назначения при взятии задачи в работу:
-            // - если берёт уже назначенный исполнитель — список не меняем;
-            // - если берёт автор задачи или владелец проекта (админ) —
+            // Правила назначения при действии с задачей (взятие / выполнение):
+            // - если действует уже назначенный исполнитель — список не меняем;
+            // - если действует автор задачи или владелец проекта (админ) —
             //   список исполнителей заменяется на него одного.
             val task = loadedTask
             val assigneeUpdate: List<String>? =
-                if (newStatus == TaskStatus.IN_PROGRESS && task != null) {
+                if (task != null) {
                     val isAssignee = task.assigneeId.contains(currentUid)
                     val isAuthorOrOwner = task.authorId == currentUid || loadedProjectOwnerId == currentUid
                     when {

@@ -71,6 +71,8 @@ data class CreateTaskUiState(
     // --- Проект ---
     val selectedProjectId: String = "",
     val project: String = "",
+    // true, если задача создаётся внутри проекта: поле проекта заблокировано.
+    val isProjectLocked: Boolean = false,
     override val allProjects: List<String> = emptyList(),
     override val allProjectItems: List<ProjectItem> = emptyList(),
     override val projectSearchQuery: String = "",
@@ -138,6 +140,12 @@ class CreateTaskViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(CreateTaskUiState())
     val state: StateFlow<CreateTaskUiState> = _state.asStateFlow()
+
+    /** Полный список доступных пользователю проектов (до фильтрации по исполнителям). */
+    private var accessibleProjectItems: List<ProjectItem> = emptyList()
+
+    /** projectId -> множество userId участников проекта (включая владельца). */
+    private var projectMemberIds: Map<String, Set<String>> = emptyMap()
 
     init {
         loadAssignees()
@@ -231,6 +239,7 @@ class CreateTaskViewModel(
             try {
                 val uid = authRepository.getCurrentUserUid().orEmpty()
                 val projectItems = mutableListOf<ProjectItem>()
+                val memberMap = mutableMapOf<String, Set<String>>()
 
                 if (uid.isNotBlank()) {
                     val userProjectsResult = projectRepository.getByUserId(uid)
@@ -254,18 +263,23 @@ class CreateTaskViewModel(
                                 ownerProjectsResult.getOrDefault(emptyList())
                         ).distinctBy { it.id }
                             .filterNot { it.isDeleted }
-                            .map { ProjectItem(id = it.id, title = it.title) }
 
-                    projectItems.addAll(projects)
+                    projectItems.addAll(projects.map { ProjectItem(id = it.id, title = it.title) })
+
+                    projects.forEach { project ->
+                        val members = mutableSetOf<String>()
+                        if (project.ownerId.isNotBlank()) members.add(project.ownerId)
+                        membershipRepository.getByProjectId(project.id).getOrNull()?.forEach { membership ->
+                            if (membership.userId.isNotBlank()) members.add(membership.userId)
+                        }
+                        memberMap[project.id] = members
+                    }
                 }
 
-                _state.update {
-                    it.copy(
-                        allProjectItems = projectItems,
-                        allProjects = projectItems.map { item -> item.title }.distinct(),
-                        isLoadingProjects = false,
-                    )
-                }
+                accessibleProjectItems = projectItems
+                projectMemberIds = memberMap
+                applyProjectFilter()
+                _state.update { it.copy(isLoadingProjects = false) }
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
@@ -275,6 +289,32 @@ class CreateTaskViewModel(
                     )
                 }
             }
+        }
+    }
+
+    public fun refreshProjects() {
+        loadProjects()
+    }
+
+    private fun applyProjectFilter() {
+        val assigneeIds =
+            _state.value.assignees
+                .map { it.id }
+                .toSet()
+        val filtered =
+            if (assigneeIds.isEmpty()) {
+                accessibleProjectItems
+            } else {
+                accessibleProjectItems.filter { item ->
+                    val members = projectMemberIds[item.id].orEmpty()
+                    assigneeIds.all { it in members }
+                }
+            }
+        _state.update {
+            it.copy(
+                allProjectItems = filtered,
+                allProjects = filtered.map { item -> item.title }.distinct(),
+            )
         }
     }
 
@@ -330,13 +370,19 @@ class CreateTaskViewModel(
     }
 
     fun confirmAssigneeSelection(assignees: List<Assignee>) {
-        _state.update { it.copy(assignees = assignees, pendingAssigneeIds = emptySet()) }
+        _state.update {
+            it.copy(
+                assignees = assignees,
+                pendingAssigneeIds = assignees.map { a -> a.id }.toSet(),
+            )
+        }
+        applyProjectFilter()
     }
 
     fun cancelAssigneeSelection() {
         _state.update {
             it.copy(
-                pendingAssigneeIds = emptySet(),
+                pendingAssigneeIds = it.assignees.map { a -> a.id }.toSet(),
                 assigneeSearchQuery = "",
             )
         }
@@ -358,6 +404,8 @@ class CreateTaskViewModel(
     }
 
     fun confirmProjectSelection(project: String) {
+        // Внутри проекта проект зафиксирован — менять его нельзя.
+        if (_state.value.isProjectLocked) return
         val matchedItem = _state.value.allProjectItems.firstOrNull { it.id == project || it.title == project }
         val finalTitle = matchedItem?.title ?: project
         val finalId = matchedItem?.id ?: _state.value.pendingProjectId
@@ -367,11 +415,12 @@ class CreateTaskViewModel(
                 it.copy(
                     project = finalTitle,
                     selectedProjectId = finalId,
+                    pendingProject = finalTitle,
+                    pendingProjectId = finalId,
                 )
             }
             loadAssignees(finalId)
         }
-        _state.update { it.copy(pendingProject = "", pendingProjectId = "") }
     }
 
     fun cancelProjectSelection() {
@@ -400,10 +449,21 @@ class CreateTaskViewModel(
             return
         }
 
+        if (current.selectedProjectId.isBlank()) {
+            _state.update { it.copy(errorMessageResId = R.string.error_empty_task_project) }
+            return
+        }
+
+        if (current.dueDate.isBlank()) {
+            _state.update { it.copy(errorMessageResId = R.string.error_empty_task_due_date) }
+            return
+        }
+
         _state.update {
             it.copy(
                 isSubmitting = true,
                 errorMessage = null,
+                errorMessageResId = null,
             )
         }
 
@@ -445,6 +505,7 @@ class CreateTaskViewModel(
                             dueDate = current.dueDate.trim(),
                         ),
                     )
+                    resetForm()
                 },
                 onFailure = { error ->
                     _state.update {
@@ -459,8 +520,52 @@ class CreateTaskViewModel(
         }
     }
 
+    /**
+     * Фиксирует проект, внутри которого создаётся задача: поле проекта
+     * становится неактивным и сразу показывает этот проект.
+     *
+     * Пустой [projectId] снимает фиксацию (обычное создание из списка задач).
+     */
+    fun presetProject(projectId: String) {
+        val normalizedId = projectId.trim()
+        if (normalizedId.isBlank()) {
+            if (_state.value.isProjectLocked) resetForm()
+            return
+        }
+        if (_state.value.isProjectLocked && _state.value.selectedProjectId == normalizedId) return
+
+        viewModelScope.launch {
+            val projectTitle =
+                projectRepository
+                    .getById(normalizedId)
+                    .getOrNull()
+                    ?.title
+                    .orEmpty()
+            _state.update {
+                it.copy(
+                    selectedProjectId = normalizedId,
+                    project = projectTitle,
+                    pendingProject = projectTitle,
+                    pendingProjectId = normalizedId,
+                    isProjectLocked = true,
+                    projectSearchQuery = "",
+                    errorMessage = null,
+                    errorMessageResId = null,
+                )
+            }
+            // Исполнителей показываем только из этого проекта.
+            loadAssignees(normalizedId)
+        }
+    }
+
     fun clearError() {
         _state.update { it.copy(errorMessage = null) }
+    }
+
+    fun resetForm() {
+        _state.value = CreateTaskUiState()
+        loadAssignees()
+        loadProjects()
     }
 
     /**

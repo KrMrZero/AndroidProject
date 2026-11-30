@@ -24,6 +24,7 @@
 
     <string name="auth_label_password">Пароль</string>
     <string name="auth_placeholder_password">Не менее 8 символов</string>
+    <string name="auth_placeholder_password_for_authorization_not_for_registration">Введите пароль</string>
 
     <string name="auth_label_confirm_password">Подтвердите пароль</string>
     <string name="auth_placeholder_confirm_password">Введите пароль ещё раз</string>
@@ -96,6 +97,8 @@
     <string name="error_empty_project_title">Название проекта не может быть пустым</string>
     <string name="error_create_project">Ошибка создания проекта</string>
 
+    <string name="error_empty_task_project">Бро, выбери проект, пж</string>
+    <string name="error_empty_task_due_date">Не выбран дедлайн</string>
     <!-- Группы -->
     <string name="tasks_group_planned">К исполнению</string>
     <string name="tasks_group_active">В процессе</string>

@@ -53,6 +53,7 @@ fun CoFlowGlassTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     onClick: (() -> Unit)? = null, // Если передан, поле работает как селектор (клик по всей области)
+    enabled: Boolean = true,
 ) {
     val isSelector = onClick != null
 
@@ -63,7 +64,7 @@ fun CoFlowGlassTextField(
                 modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = CoFlowColors.TextPrimary,
+                color = if (enabled) CoFlowColors.TextPrimary else CoFlowColors.TextSecondary,
             )
         }
 
@@ -77,14 +78,25 @@ fun CoFlowGlassTextField(
                     spotColor = CoFlowGlassStyles.Shadow,
                 ).clip(CoFlowShapes.Input)
                 .background(
-                    brush = Brush.verticalGradient(colors = listOf(Color.White.copy(alpha = 0.72f), Color(0xFFF5F8FF).copy(alpha = 0.58f))),
-                ).border(width = 1.dp, color = CoFlowGlassStyles.BlueBorder, shape = CoFlowShapes.Input)
+                    brush =
+                        Brush.verticalGradient(
+                            colors =
+                                listOf(
+                                    Color.White.copy(alpha = if (enabled) 0.72f else 0.48f),
+                                    Color(0xFFF5F8FF).copy(alpha = if (enabled) 0.58f else 0.38f),
+                                ),
+                        ),
+                ).border(
+                    width = 1.dp,
+                    color = if (enabled) CoFlowGlassStyles.BlueBorder else CoFlowGlassStyles.BlueBorder.copy(alpha = 0.35f),
+                    shape = CoFlowShapes.Input,
+                )
 
         if (isSelector) {
             // 100% надежный вариант для селекторов: обычный Box с clickable.
             // Никаких капризов BasicTextField с перехватом фокуса.
             Box(
-                modifier = containerModifier.clickable { onClick() },
+                modifier = containerModifier.clickable(enabled = enabled) { onClick() },
             ) {
                 TextFieldContent(
                     value = value,
@@ -93,6 +105,7 @@ fun CoFlowGlassTextField(
                     trailingIcon = trailingIcon,
                     singleLine = singleLine,
                     isSelector = true,
+                    enabled = enabled,
                 )
             }
         } else {
@@ -101,8 +114,14 @@ fun CoFlowGlassTextField(
                 value = value,
                 onValueChange = { onValueChange(if (maxLength != null) it.take(maxLength) else it) },
                 modifier = containerModifier,
-                textStyle = TextStyle(color = CoFlowColors.TextPrimary, fontSize = 14.sp, lineHeight = 20.sp),
-                cursorBrush = SolidColor(CoFlowColors.Blue),
+                enabled = enabled,
+                textStyle =
+                    TextStyle(
+                        color = if (enabled) CoFlowColors.TextPrimary else CoFlowColors.TextSecondary,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                    ),
+                cursorBrush = if (enabled) SolidColor(CoFlowColors.Blue) else SolidColor(Color.Transparent),
                 singleLine = singleLine,
                 visualTransformation = visualTransformation,
                 keyboardOptions = keyboardOptions,
@@ -117,6 +136,7 @@ fun CoFlowGlassTextField(
                         isSelector = false,
                         innerTextField = innerTextField,
                         maxLength = maxLength,
+                        enabled = enabled,
                     )
                 },
             )
@@ -135,6 +155,7 @@ private fun TextFieldContent(
     isSelector: Boolean,
     innerTextField: (@Composable () -> Unit)? = null,
     maxLength: Int? = null,
+    enabled: Boolean = true,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -146,19 +167,32 @@ private fun TextFieldContent(
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
         ) {
             if (leadingIcon != null) {
-                CoFlowIcon(name = leadingIcon, modifier = Modifier.size(21.dp), color = CoFlowColors.TextPrimary)
+                CoFlowIcon(
+                    name = leadingIcon,
+                    modifier = Modifier.size(21.dp),
+                    color = if (enabled) CoFlowColors.TextPrimary else CoFlowColors.TextSecondary.copy(alpha = 0.6f),
+                )
                 Spacer(Modifier.width(10.dp))
             }
 
             Box(modifier = Modifier.weight(1f), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
                 if (value.isEmpty()) {
-                    Text(text = placeholder, color = CoFlowColors.TextSecondary, fontSize = 14.sp)
+                    Text(
+                        text = placeholder,
+                        color = if (enabled) CoFlowColors.TextSecondary else CoFlowColors.TextSecondary.copy(alpha = 0.6f),
+                        fontSize = 14.sp,
+                    )
                 }
                 if (innerTextField != null) {
                     innerTextField()
                 } else {
                     // Для селекторов просто выводим текст как есть
-                    Text(text = value, color = CoFlowColors.TextPrimary, fontSize = 14.sp, lineHeight = 20.sp)
+                    Text(
+                        text = value,
+                        color = if (enabled) CoFlowColors.TextPrimary else CoFlowColors.TextSecondary,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                    )
                 }
             }
 
@@ -172,7 +206,11 @@ private fun TextFieldContent(
                             .border(1.dp, CoFlowGlassStyles.BlueBorder, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CoFlowIcon(name = trailingIcon, modifier = Modifier.size(14.dp), color = CoFlowColors.Blue)
+                    CoFlowIcon(
+                        name = trailingIcon,
+                        modifier = Modifier.size(14.dp),
+                        color = if (enabled) CoFlowColors.Blue else CoFlowColors.Blue.copy(alpha = 0.4f),
+                    )
                 }
             }
         }

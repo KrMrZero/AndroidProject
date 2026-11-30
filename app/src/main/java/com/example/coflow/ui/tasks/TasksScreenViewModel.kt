@@ -315,21 +315,17 @@ class TasksScreenViewModel(
         viewModelScope.launch {
             try {
                 _uiState.update { it.copy(isLoading = true) }
-                // Правила назначения при взятии задачи в работу:
-                // - если берёт уже назначенный исполнитель — список не меняем;
-                // - если берёт автор задачи или владелец проекта (админ) —
+                // Правила назначения при действии с задачей (взятие / выполнение):
+                // - если действует уже назначенный исполнитель — список не меняем;
+                // - если действует автор задачи или владелец проекта (админ) —
                 //   список исполнителей заменяется на него одного.
+                val isAssignee = task.assigneeId.contains(uid)
+                val isAuthorOrOwner = task.authorId == uid || (task.projectOwnerId == uid && uid.isNotBlank())
                 val assigneeUpdate: List<String>? =
-                    if (newStatus == TaskStatus.IN_PROGRESS) {
-                        val isAssignee = task.assigneeId.contains(uid)
-                        val isAuthorOrOwner = task.authorId == uid || (task.projectOwnerId == uid && uid.isNotBlank())
-                        when {
-                            isAssignee -> null
-                            isAuthorOrOwner -> listOf(uid)
-                            else -> null
-                        }
-                    } else {
-                        null
+                    when {
+                        isAssignee -> null
+                        isAuthorOrOwner -> listOf(uid)
+                        else -> null
                     }
 
                 val updateDto =
@@ -381,10 +377,9 @@ class TasksScreenViewModel(
             val uid = currentUid
 
             if (state.selectedFilters.contains("MINE") && uid != null) {
-                filtered =
-                    filtered.filter {
-                        it.authorId == uid || it.assigneeId.contains(uid)
-                    }
+                // Фильтр «Мои» показывает только задачи, где я исполнитель (assignee).
+                // Авторство задачи во внимание не принимается.
+                filtered = filtered.filter { it.assigneeId.contains(uid) }
             }
 
             val selectedProjectIds =

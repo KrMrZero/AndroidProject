@@ -25,6 +25,7 @@
 
     <string name="auth_label_password">Password</string>
     <string name="auth_placeholder_password">At least 8 characters</string>
+    <string name="auth_placeholder_password_for_authorization_not_for_registration">Enter the password</string>
 
     <string name="auth_label_confirm_password">Confirm password</string>
     <string name="auth_placeholder_confirm_password">Enter password again</string>
@@ -87,6 +88,8 @@
     <string name="error_empty_project_title">Project title cannot be empty</string>
     <string name="error_create_project">Error creating project</string>
 
+    <string name="error_empty_task_project">Bro, select project, please</string>
+    <string name="error_empty_task_due_date">Deadline not selected</string>
     <!-- Группы -->
     <string name="error_not_authorized">User not logged in</string>
     <string name="error_load_projects">Error loading projects</string>
