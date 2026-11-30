@@ -285,6 +285,10 @@
     <string name="profile_error_logout">Failed to log out</string>
     <string name="profile_error_delete">Failed to delete account</string>
 
+    <!-- Account deletion blocked: user is the last admin -->
+    <string name="profile_delete_blocked_title">Deletion blocked</string>
+    <string name="profile_delete_blocked_message">You are the only admin in these projects. To delete your account, assign a new admin (transfer ownership) in each of them:</string>
+
 
     <!-- ===== "Edit profile" screen ===== -->
     <string name="edit_profile_header">Edit profile</string>

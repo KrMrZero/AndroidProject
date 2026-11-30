@@ -70,6 +70,20 @@ class FirebaseTaskRepositoryImpl(
             Result.failure(Exception(e.message ?: "Ошибка загрузки задач проекта"))
         }
 
+    override suspend fun getByAssigneeId(userId: String): Result<List<TaskModel>> =
+        try {
+            val userDocument = userCollection.document(userId)
+            val documents =
+                taskCollection
+                    .whereArrayContains("assigneeId", userDocument)
+                    .get()
+                    .await()
+                    .documents
+            Result.success(documents.mapNotNull { fromDocument(it) })
+        } catch (e: Exception) {
+            Result.failure(Exception(e.message ?: "Ошибка загрузки задач исполнителя"))
+        }
+
     override fun observeByProjectId(id: String): Flow<Result<List<TaskModel>>> =
         callbackFlow {
             val projectDocument = projectCollection.document(id)

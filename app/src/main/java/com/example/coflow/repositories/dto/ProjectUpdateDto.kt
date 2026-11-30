@@ -9,4 +9,5 @@ package com.example.coflow.repositories.dto
 data class ProjectUpdateDto(
     val title: String? = null,
     val description: String? = null,
+    val ownerId: String? = null,
 )

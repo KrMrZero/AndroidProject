@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.coflow.R
+import com.example.coflow.ui.components.AccountDeletionBlockedDialog
 import com.example.coflow.ui.components.CoFlowGlassCard
 import com.example.coflow.ui.components.CoFlowScreenHeader
 import com.example.coflow.ui.components.NotificationBell
@@ -109,6 +110,14 @@ fun ProfileRoute(
         if (state.isAccountDeleted) {
             viewModel.consumeAccountDeleted()
             onAccountDeleted()
+        }
+    }
+
+    // Удаление заблокировано: закрываем окно с паролем и показываем предупреждение.
+    LaunchedEffect(state.deletionBlockedProjectTitles) {
+        if (state.deletionBlockedProjectTitles.isNotEmpty()) {
+            showDeleteDialog = false
+            deletePassword = ""
         }
     }
 
@@ -228,6 +237,14 @@ fun ProfileRoute(
                 }
             },
             containerColor = Color(0xFFF4F7FF),
+        )
+    }
+
+    // Удаление заблокировано: пользователь — последний админ в проектах
+    if (state.isDeletionBlocked) {
+        AccountDeletionBlockedDialog(
+            projectTitles = state.deletionBlockedProjectTitles,
+            onDismiss = { viewModel.consumeDeletionBlocked() },
         )
     }
 }

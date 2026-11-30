@@ -1,6 +1,9 @@
 package com.example.coflow.repositories
 
+import com.example.coflow.models.Role
 import com.example.coflow.models.UserModel
+import com.example.coflow.repositories.dto.ProjectUpdateDto
+import com.example.coflow.repositories.dto.TaskUpdateDto
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
@@ -17,7 +20,11 @@ import kotlinx.coroutines.tasks.await
  * В профиле хранятся `uid`, `name`, `email` и `createdAt` (Timestamp).
  * Если запись профиля не удалась, register() удаляет созданного Auth-пользователя.
  */
-class FirebaseAuthRepositoryImpl : AuthRepository {
+class FirebaseAuthRepositoryImpl(
+    private val projectRepository: ProjectRepository = FirebaseProjectRepositoryImpl(),
+    private val membershipRepository: MembershipRepository = FirebaseMembershipRepositoryImpl(),
+    private val taskRepository: TaskRepository = FirebaseTaskRepositoryImpl(),
+) : AuthRepository {
     private val auth = FirebaseAuth.getInstance()
     private val db = FirebaseFirestore.getInstance()
     private val usersCollection = db.collection("users")
@@ -151,8 +158,8 @@ class FirebaseAuthRepositoryImpl : AuthRepository {
 
     override fun getCurrentUserUid(): String? = auth.currentUser?.uid
 
-    override suspend fun deleteAccount(password: String): Result<Unit> =
-        try {
+    override suspend fun deleteAccount(password: String): DeleteAccountResult {
+        return try {
             val user = auth.currentUser ?: throw Exception("Пользователь не авторизован")
             val email = user.email ?: throw Exception("У аккаунта нет почты")
 
@@ -160,13 +167,30 @@ class FirebaseAuthRepositoryImpl : AuthRepository {
                 throw Exception("Введите пароль")
             }
 
-            // Firebase разрешает удаление только после недавнего входа,
-            // поэтому подтверждаем личность паролем.
-            user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
-
             val uid = user.uid
 
-            // 1. Участие в проектах
+            // 1. Разбираем проекты пользователя: что с ними делать и можно ли удалять.
+            val plan = buildDeletionPlan(uid)
+
+            // 2. Есть проекты, где пользователь — последний админ, но остались участники:
+            //    пока не назначен новый админ, удаление блокируется.
+            if (plan.blockingProjectTitles.isNotEmpty()) {
+                return DeleteAccountResult.Blocked(plan.blockingProjectTitles)
+            }
+
+            // 3. Firebase разрешает удаление только после недавнего входа,
+            //    поэтому подтверждаем личность паролем.
+            user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
+
+            // 4. Проекты: передаём владение и/или удаляем те, где пользователь был один.
+            plan.ownershipTransfers.forEach { (projectId, newOwnerId) ->
+                projectRepository.updateProject(projectId, ProjectUpdateDto(ownerId = newOwnerId))
+            }
+            plan.projectIdsToDelete.forEach { projectId ->
+                projectRepository.deleteProject(projectId)
+            }
+
+            // 5. Участие в проектах
             val memberships =
                 db
                     .collection("memberships")
@@ -176,7 +200,17 @@ class FirebaseAuthRepositoryImpl : AuthRepository {
                     .documents
             memberships.forEach { it.reference.delete().await() }
 
-            // 2. Уведомления пользователя — чтобы не осталось мусора
+            // 6. Задачи: убираем пользователя из исполнителей.
+            //    Задачи, где он автор, остаются как есть.
+            taskRepository
+                .getByAssigneeId(uid)
+                .getOrDefault(emptyList())
+                .forEach { task ->
+                    val remainingAssignees = task.assigneeId.filterNot { it == uid }
+                    taskRepository.updateTask(task.id, TaskUpdateDto(assigneeId = remainingAssignees))
+                }
+
+            // 7. Уведомления пользователя — чтобы не осталось мусора
             val notifications =
                 db
                     .collection("notifications")
@@ -186,18 +220,94 @@ class FirebaseAuthRepositoryImpl : AuthRepository {
                     .documents
             notifications.forEach { it.reference.delete().await() }
 
-            // 3. Профиль пользователя
+            // 8. Профиль пользователя
             usersCollection.document(uid).delete().await()
 
-            // 4. Сам аккаунт Firebase Auth
+            // 9. Сам аккаунт Firebase Auth
             user.delete().await()
 
-            Result.success(Unit)
+            DeleteAccountResult.Success
         } catch (e: FirebaseAuthRecentLoginRequiredException) {
-            Result.failure(Exception("Сессия устарела. Войдите заново и повторите удаление"))
+            DeleteAccountResult.Failure("Сессия устарела. Войдите заново и повторите удаление")
         } catch (e: FirebaseAuthInvalidCredentialsException) {
-            Result.failure(Exception("Неверный пароль"))
+            DeleteAccountResult.Failure("Неверный пароль")
         } catch (e: Exception) {
-            Result.failure(Exception(e.message ?: "Не удалось удалить аккаунт"))
+            DeleteAccountResult.Failure(e.message ?: "Не удалось удалить аккаунт")
         }
+    }
+
+    /** План удаления по проектам пользователя. */
+    private data class DeletionPlan(
+        val blockingProjectTitles: List<String>,
+        val ownershipTransfers: Map<String, String>,
+        val projectIdsToDelete: List<String>,
+    )
+
+    /**
+     * Определяет судьбу каждого проекта пользователя [uid]:
+     * где нужно передать владение, где удалить проект, а где удаление блокируется.
+     */
+    private suspend fun buildDeletionPlan(uid: String): DeletionPlan {
+        val ownedProjects = projectRepository.getByOwnerId(uid).getOrDefault(emptyList())
+        val userMemberships = membershipRepository.getByUserId(uid).getOrDefault(emptyList())
+
+        val projectIds =
+            (ownedProjects.map { it.id } + userMemberships.map { it.projectId })
+                .filter { it.isNotBlank() }
+                .distinct()
+
+        val blockingTitles = mutableListOf<String>()
+        val ownershipTransfers = mutableMapOf<String, String>()
+        val projectIdsToDelete = mutableListOf<String>()
+
+        projectIds.forEach { projectId ->
+            val project = projectRepository.getById(projectId).getOrNull() ?: return@forEach
+            if (project.isDeleted) return@forEach
+
+            val projectMembers = membershipRepository.getByProjectId(projectId).getOrDefault(emptyList())
+
+            val isAdmin =
+                project.ownerId == uid ||
+                    projectMembers.any { it.userId == uid && it.role == Role.OWNER }
+            // Не админ: участие просто уберётся общим шагом удаления членств.
+            if (!isAdmin) return@forEach
+
+            val otherAdmins =
+                buildSet {
+                    if (project.ownerId.isNotBlank() && project.ownerId != uid) {
+                        add(project.ownerId)
+                    }
+                    projectMembers
+                        .filter { it.userId != uid && it.role == Role.OWNER }
+                        .forEach { add(it.userId) }
+                }
+            val hasOtherMembers =
+                projectMembers.any { it.userId != uid && it.role == Role.MEMBER }
+
+            when {
+                // Есть кому передать владение.
+                otherAdmins.isNotEmpty() -> {
+                    if (project.ownerId == uid) {
+                        ownershipTransfers[projectId] = otherAdmins.first()
+                    }
+                }
+
+                // Пользователь — последний админ, но в проекте ещё есть люди.
+                hasOtherMembers -> {
+                    blockingTitles += project.title
+                }
+
+                // Кроме пользователя в проекте никого нет.
+                else -> {
+                    projectIdsToDelete += projectId
+                }
+            }
+        }
+
+        return DeletionPlan(
+            blockingProjectTitles = blockingTitles,
+            ownershipTransfers = ownershipTransfers,
+            projectIdsToDelete = projectIdsToDelete,
+        )
+    }
 }

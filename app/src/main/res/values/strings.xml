@@ -296,6 +296,10 @@
     <string name="profile_error_logout">Не удалось выйти из аккаунта</string>
     <string name="profile_error_delete">Не удалось удалить аккаунт</string>
 
+    <!-- Удаление аккаунта заблокировано: пользователь — последний админ -->
+    <string name="profile_delete_blocked_title">Удаление заблокировано</string>
+    <string name="profile_delete_blocked_message">Вы — единственный админ в этих проектах. Чтобы удалить аккаунт, назначьте нового админа (передайте владение) в каждом из них:</string>
+
 
     <!-- ===== Экран «Изменение профиля» ===== -->
     <string name="edit_profile_header">Изменение профиля</string>

@@ -37,6 +37,12 @@ interface TaskRepository {
     suspend fun getByProjectId(id: String): Result<List<TaskModel>>
 
     /**
+     * Возвращает задачи, где пользователь указан исполнителем.
+     * Пустой список — норма.
+     */
+    suspend fun getByAssigneeId(userId: String): Result<List<TaskModel>>
+
+    /**
      * Наблюдает за задачами проекта в реальном времени.
      *
      * Это холодный [Flow]: при подписке сразу приходит текущий список,
