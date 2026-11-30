@@ -26,12 +26,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.coflow.R
 import com.example.coflow.ui.components.CoFlowPrimaryButton
 import com.example.coflow.ui.components.CoFlowScreenHeader
 import com.example.coflow.ui.components.NotificationBell
@@ -44,12 +46,13 @@ import com.example.coflow.ui.theme.coFlowTasksBackgroundBrush
 /*
  * Экран «Изменение профиля».
  *
- * Уже работает: загрузка текущих имени/почты, валидация, сохранение в Firestore,
- * переход назад и на нижнюю навигацию.
+ * Уже работает: загрузка текущего профиля, сохранение имени в Firestore,
+ * переход назад и на нижнюю навигацию. Почта доступна только для чтения.
  *
  * Доделать:
- * 1) смена почты для входа: Firestore обновляется, Firebase Auth — нет;
- * 2) ограничение длины имени и проверка занятости почты;
+ * 1) смена почты: нужен AuthRepository.updateEmail(...) с повторной
+ *    аутентификацией, поэтому поле пока заблокировано;
+ * 2) ограничение длины имени;
  * 3) аватар (если решите делать фото);
  * 4) строки: вынести подписи в strings.xml.
  *
@@ -69,9 +72,10 @@ fun EditProfileRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
+    val savedMessage = stringResource(R.string.edit_profile_saved)
     LaunchedEffect(state.isSaved) {
         if (state.isSaved) {
-            Toast.makeText(context, "Профиль сохранён", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, savedMessage, Toast.LENGTH_SHORT).show()
             viewModel.consumeSaved()
             onProfileSaved()
         }
@@ -81,7 +85,6 @@ fun EditProfileRoute(
         state = state,
         onBackClick = onNavigateBack,
         onNameChange = viewModel::onNameChange,
-        onEmailChange = viewModel::onEmailChange,
         onSaveClick = viewModel::onSaveClick,
         onNotificationsClick = onNavigateToNotifications,
         hasUnreadNotifications = hasUnreadNotifications,
@@ -93,7 +96,6 @@ fun EditProfileScreen(
     state: EditProfileUiState,
     onBackClick: () -> Unit,
     onNameChange: (String) -> Unit,
-    onEmailChange: (String) -> Unit,
     onSaveClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     hasUnreadNotifications: Boolean = false,
@@ -117,7 +119,7 @@ fun EditProfileScreen(
                     .padding(horizontal = CoFlowSpacing.ScreenHorizontal),
         ) {
             CoFlowScreenHeader(
-                title = "Изменение профиля",
+                title = stringResource(R.string.edit_profile_header),
                 onBackClick = {
                     focusManager.clearFocus()
                     onBackClick()
@@ -141,27 +143,30 @@ fun EditProfileScreen(
                 ProfileTextField(
                     value = state.name,
                     onValueChange = onNameChange,
-                    label = "Имя пользователя",
-                    placeholder = "Введите имя",
+                    label = stringResource(R.string.edit_profile_name_label),
+                    placeholder = stringResource(R.string.edit_profile_name_placeholder),
                     leadingIcon = Icons.Outlined.PersonOutline,
-                    isError = state.nameError != null,
-                    supportingText = state.nameError,
+                    isError = state.nameError != null || state.nameErrorResId != null,
+                    supportingText = state.nameErrorResId?.let { stringResource(it) } ?: state.nameError,
                 )
 
                 ProfileTextField(
                     value = state.email,
-                    onValueChange = onEmailChange,
-                    label = "Почта",
-                    placeholder = "name@example.com",
+                    onValueChange = {},
+                    label = stringResource(R.string.edit_profile_email_label),
+                    placeholder = stringResource(R.string.edit_profile_email_placeholder),
                     leadingIcon = Icons.Outlined.MailOutline,
-                    isError = state.emailError != null,
-                    supportingText = state.emailError,
+                    supportingText = stringResource(R.string.edit_profile_email_readonly),
+                    enabled = false,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 )
 
-                if (state.errorMessage != null) {
+                val errorText =
+                    state.errorMessageResId?.let { stringResource(it) } ?: state.errorMessage
+
+                if (errorText != null) {
                     Text(
-                        text = state.errorMessage,
+                        text = errorText,
                         modifier = Modifier.fillMaxWidth(),
                         fontSize = 12.sp,
                         color = CoFlowColors.Error,
@@ -171,7 +176,7 @@ fun EditProfileScreen(
                 Spacer(Modifier.height(4.dp))
 
                 CoFlowPrimaryButton(
-                    text = "Сохранить изменения",
+                    text = stringResource(R.string.edit_profile_save_button),
                     onClick = {
                         focusManager.clearFocus()
                         onSaveClick()
@@ -199,7 +204,6 @@ private fun EditProfileScreenPreview() {
                 ),
             onBackClick = {},
             onNameChange = {},
-            onEmailChange = {},
             onSaveClick = {},
             onNotificationsClick = {},
             hasUnreadNotifications = true,

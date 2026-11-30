@@ -47,6 +47,9 @@ data class Task(
 
 data class EditTaskUiState(
     val taskId: String = "",
+    val status: TaskStatusUi = TaskStatusUi.TODO,
+    // true, если экран открыт из проекта: проект задачи менять нельзя.
+    val isProjectLocked: Boolean = false,
     val title: String = "",
     val description: String = "",
     override val allAssignees: List<Assignee> = emptyList(),
@@ -101,10 +104,19 @@ data class EditTaskUiState(
 
     override val canConfirmProject: Boolean
         get() = pendingProject.isNotBlank() || pendingProjectId.isNotBlank()
+
+    /**
+     * Пока задача «в процессе», менять проект, исполнителей и дату нельзя:
+     * по ним уже работают люди. Название и описание редактировать можно.
+     */
+    val isScheduleLocked: Boolean
+        get() = status == TaskStatusUi.IN_PROGRESS
 }
 
 class EditTaskViewModel(
     private val savedStateHandle: SavedStateHandle,
+    // Непусто, если экран редактирования открыт из конкретного проекта.
+    private val lockedProjectId: String = "",
     private val taskRepository: TaskRepository = FirebaseTaskRepositoryImpl(),
     private val projectRepository: ProjectRepository = FirebaseProjectRepositoryImpl(),
     private val userRepository: UserRepository = FirebaseUserRepositoryImpl(),
@@ -156,6 +168,7 @@ class EditTaskViewModel(
                                 // Проверяем, первая ли это загрузка.
                                 // Если пользователь уже начал редактировать, мы не должны затирать его ввод.
                                 val isFirstLoad = _state.value.isLoading
+                                val statusUi = task.status.toTaskStatusUi()
 
                                 if (isFirstLoad) {
                                     val projectName =
@@ -169,24 +182,13 @@ class EditTaskViewModel(
                                             ""
                                         }
 
-                                    // ИСПРАВЛЕНИЕ: Разбиваем assigneeId по запятой (поддержка нескольких исполнителей)
+                                    // Исполнители хранятся списком ID
                                     val assigneeNames = mutableListOf<String>()
-                                    val ids =
-                                        task.assigneeId
-                                            .split(",")
-                                            .map { it.trim() }
-                                            .filter { it.isNotBlank() }
-                                    if (task.assigneeId.isNotBlank()) {
-                                        val ids =
-                                            task.assigneeId
-                                                .split(",")
-                                                .map { it.trim() }
-                                                .filter { it.isNotBlank() }
-                                        for (id in ids) {
-                                            val user = userRepository.getById(id).getOrNull()
-                                            if (user != null) {
-                                                assigneeNames.add(if (user.uid == currentUid) "Ты" else user.name)
-                                            }
+                                    val ids = task.assigneeId.filter { it.isNotBlank() }
+                                    for (id in ids) {
+                                        val user = userRepository.getById(id).getOrNull()
+                                        if (user != null) {
+                                            assigneeNames.add(if (user.uid == currentUid) "Ты" else user.name)
                                         }
                                     }
 
@@ -196,6 +198,8 @@ class EditTaskViewModel(
                                     _state.update {
                                         it.copy(
                                             taskId = task.id,
+                                            status = statusUi,
+                                            isProjectLocked = lockedProjectId.isNotBlank(),
                                             title = task.title,
                                             description = task.description,
                                             assignees = assigneeNames.joinToString(", "),
@@ -215,8 +219,8 @@ class EditTaskViewModel(
                                     loadAssignees(task.projectId)
                                 } else {
                                     // Если пришло обновление извне (например, статус изменили на другом экране),
-                                    // просто обновляем стейт, чтобы не сбить текущее редактирование.
-                                    _state.update { it.copy(isLoading = false) }
+                                    // обновляем только статус, чтобы не сбить текущее редактирование.
+                                    _state.update { it.copy(isLoading = false, status = statusUi) }
                                 }
                             },
                             onFailure = { error ->
@@ -349,6 +353,7 @@ class EditTaskViewModel(
     }
 
     fun confirmAssigneeSelection(assignees: List<Assignee>) {
+        if (_state.value.isScheduleLocked) return
         _state.update {
             it.copy(
                 assignees = assignees.joinToString(", ") { a -> a.name },
@@ -372,6 +377,7 @@ class EditTaskViewModel(
     }
 
     fun confirmDateSelection(dateString: String) {
+        if (_state.value.isScheduleLocked) return
         val date = LocalDate.parse(dateString, DateTimeFormatter.ofPattern("dd.MM.yyyy"))
         _state.update {
             it.copy(
@@ -423,6 +429,8 @@ class EditTaskViewModel(
     }
 
     fun confirmProjectSelection(project: String) {
+        // Проект зафиксирован, если задача «в процессе» или экран открыт из проекта.
+        if (_state.value.isScheduleLocked || _state.value.isProjectLocked) return
         val matched = _state.value.allProjectItems.firstOrNull { it.id == project || it.title == project }
         val title = matched?.title ?: project
         val id = matched?.id ?: _state.value.pendingProjectId
@@ -470,7 +478,7 @@ class EditTaskViewModel(
                     title = current.title.trim(),
                     description = current.description.trim(),
                     // нужно дополнить для исполнителей, проекта и даты
-                    assigneeId = current.pendingAssigneeIds.joinToString(","),
+                    assigneeId = current.pendingAssigneeIds.toList(),
                     deadline = LocalDateTime.of(current.selectedDueDate, LocalTime.MIDNIGHT),
                     projectId = current.selectedProjectId.ifBlank { null },
                 )
@@ -571,7 +579,10 @@ class EditTaskViewModel(
 //        hideDeleteDialog()
 //    }
 
-    fun confirmDelete(onTaskDeleted: (String) -> Unit) {
+    fun confirmDelete(
+        onTaskDeleted: (String) -> Unit,
+        onBack: () -> Unit,
+    ) {
         val current = _state.value
         if (current.isDeleting) return
         if (current.taskId.isBlank()) {
@@ -598,6 +609,7 @@ class EditTaskViewModel(
                     )
                     _state.update { it.copy(isDeleting = false) }
                     onTaskDeleted(current.taskId)
+                    onBack()
                 },
                 onFailure = { error ->
                     _state.update {
@@ -612,3 +624,11 @@ class EditTaskViewModel(
         }
     }
 }
+
+/** Доменный статус задачи -> статус для UI редактирования. */
+private fun TaskStatus.toTaskStatusUi(): TaskStatusUi =
+    when (this) {
+        TaskStatus.TODO -> TaskStatusUi.TODO
+        TaskStatus.IN_PROGRESS -> TaskStatusUi.IN_PROGRESS
+        TaskStatus.DONE -> TaskStatusUi.DONE
+    }

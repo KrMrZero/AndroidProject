@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,11 +36,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.coflow.R
 import com.example.coflow.ui.theme.CoFlowColors
 import com.example.coflow.ui.theme.CoFlowGlassStyles
 
@@ -64,7 +65,8 @@ fun CoFlowScreenHeader(
                 Box(
                     modifier =
                         Modifier
-                            .size(48.dp)
+                            .offset(x = (-14).dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .clickable { onBackClick() },
                     contentAlignment = Alignment.Center,
@@ -73,7 +75,7 @@ fun CoFlowScreenHeader(
                         name = "back",
                         modifier = Modifier.size(22.dp),
                         color = CoFlowColors.TextSecondary,
-                        contentDescription = "Назад",
+                        contentDescription = stringResource(R.string.common_back),
                     )
                 }
                 Spacer(Modifier.width(4.dp))
@@ -212,7 +214,7 @@ fun CoFlowBottomNavigationBar(
 
 /**
  * Круглая «таблетка» с иконкой: используется справа в строках меню
- * («Выйти из аккаунта», «Сменить пароль») и в карточке пользователя («карандаш»).
+ * («Выйти из аккаунта») и в карточке пользователя («карандаш»).
  */
 @Composable
 fun ProfileIconBadge(

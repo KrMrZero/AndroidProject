@@ -19,8 +19,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.coflow.R
 import com.example.coflow.ui.components.*
 import com.example.coflow.ui.theme.*
@@ -144,20 +142,7 @@ fun ChooseProjectRoute(
     onSearchQueryChange: (String) -> Unit,
     onSelectProject: (String) -> Unit,
     onConfirmSelection: (String) -> Unit,
-    viewModel: CreateTaskViewModel = viewModel(),
 ) {
-//    val state by viewModel.state.collectAsStateWithLifecycle()
-//
-//    ChooseProjectScreen(
-//        state = state,
-//        onBackClick = onBackClick,
-//        onSearchQueryChange = viewModel::onProjectSearchQueryChange,
-//        onSelectProject = viewModel::onPendingProjectChange,
-//        onConfirmSelection = { project ->
-//            viewModel.confirmProjectSelection(project)
-//            onConfirmSelection(project)
-//        },
-//    )
     ChooseProjectScreen(
         state = state,
         onBackClick = onBackClick,

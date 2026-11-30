@@ -44,7 +44,7 @@ data class TaskRowUi(
     val projectName: String,
     val projectOwnerId: String = "",
     val authorId: String,
-    val assigneeId: String,
+    val assigneeId: List<String>,
     val dueDateFormatted: String,
     val status: TaskStatus,
     val isDone: Boolean,
@@ -70,6 +70,7 @@ data class TasksUiState(
     val availableFilters: List<TaskFilterItem>,
     val isBottomBarVisible: Boolean,
     val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
     val errorMessageResId: Int? = null,
     val allTaskRows: List<TaskRowUi> = emptyList(),
@@ -107,19 +108,28 @@ class TasksScreenViewModel(
         loadTasks()
     }
 
-    private fun loadTasks() {
+    private fun loadTasks(showFullScreenLoading: Boolean = true) {
         // Отменяем предыдущую подписку, если она была
         observeJob?.cancel()
 
         observeJob =
             viewModelScope.launch {
-                _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+                _uiState.update {
+                    it.copy(
+                        // При свайпе-обновлении список остаётся на экране,
+                        // поэтому полноэкранный лоадер не включаем.
+                        isLoading = showFullScreenLoading,
+                        isRefreshing = !showFullScreenLoading,
+                        errorMessage = null,
+                    )
+                }
                 try {
                     val uid = authRepository.getCurrentUserUid()
                     if (uid == null) {
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 errorMessageResId = R.string.error_not_authorized,
                             )
                         }
@@ -144,6 +154,7 @@ class TasksScreenViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 errorMessage = error?.message,
                                 errorMessageResId =
                                     if (error?.message == null) {
@@ -174,6 +185,7 @@ class TasksScreenViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 allTaskRows = emptyList(),
                                 availableFilters =
                                     listOf(
@@ -192,11 +204,7 @@ class TasksScreenViewModel(
                         val taskRows =
                             allFetchedTasks.map { task ->
                                 val isAuthor = task.authorId == uid
-                                val isAssignee =
-                                    task.assigneeId
-                                        .split(",")
-                                        .map { it.trim() }
-                                        .contains(uid)
+                                val isAssignee = task.assigneeId.contains(uid)
                                 val projectOwnerId = projectMap[task.projectId]?.ownerId.orEmpty()
                                 val isProjectOwner = projectOwnerId == uid && uid.isNotBlank()
 
@@ -220,6 +228,7 @@ class TasksScreenViewModel(
                         _uiState.update { state ->
                             state.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 allTaskRows = taskRows,
                                 availableFilters =
                                     listOf(
@@ -239,6 +248,7 @@ class TasksScreenViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             errorMessage = e.message,
                             errorMessageResId = R.string.error_system,
                         )
@@ -305,10 +315,23 @@ class TasksScreenViewModel(
         viewModelScope.launch {
             try {
                 _uiState.update { it.copy(isLoading = true) }
+                // Правила назначения при действии с задачей (взятие / выполнение):
+                // - если действует уже назначенный исполнитель — список не меняем;
+                // - если действует автор задачи или владелец проекта (админ) —
+                //   список исполнителей заменяется на него одного.
+                val isAssignee = task.assigneeId.contains(uid)
+                val isAuthorOrOwner = task.authorId == uid || (task.projectOwnerId == uid && uid.isNotBlank())
+                val assigneeUpdate: List<String>? =
+                    when {
+                        isAssignee -> null
+                        isAuthorOrOwner -> listOf(uid)
+                        else -> null
+                    }
+
                 val updateDto =
                     TaskUpdateDto(
                         status = newStatus,
-                        assigneeId = if (newStatus == TaskStatus.IN_PROGRESS) uid else null,
+                        assigneeId = assigneeUpdate,
                     )
                 taskRepository.updateTask(task.id, updateDto).fold(
                     onSuccess = {
@@ -354,14 +377,9 @@ class TasksScreenViewModel(
             val uid = currentUid
 
             if (state.selectedFilters.contains("MINE") && uid != null) {
-                filtered =
-                    filtered.filter {
-                        it.authorId == uid ||
-                            it.assigneeId
-                                .split(",")
-                                .map { s -> s.trim() }
-                                .contains(uid)
-                    }
+                // Фильтр «Мои» показывает только задачи, где я исполнитель (assignee).
+                // Авторство задачи во внимание не принимается.
+                filtered = filtered.filter { it.assigneeId.contains(uid) }
             }
 
             val selectedProjectIds =
@@ -374,10 +392,15 @@ class TasksScreenViewModel(
                 filtered = filtered.filter { it.projectId in selectedProjectIds }
             }
 
+            // Сохраняем, какие группы пользователь раскрыл: ни приход новых данных,
+            // ни свайп-обновление не должны сворачивать список.
+            val expandedById = state.groups.associate { it.id to it.isExpanded }
             val newGroups =
                 when (state.currentGrouping) {
                     TaskGrouping.STATUS -> groupTasksByStatus(filtered)
                     TaskGrouping.DEADLINE -> groupTasksByDeadline(filtered)
+                }.map { group ->
+                    expandedById[group.id]?.let { group.copy(isExpanded = it) } ?: group
                 }
 
             state.copy(
@@ -388,8 +411,9 @@ class TasksScreenViewModel(
         }
     }
 
+    /** Свайп вниз по списку: перечитываем данные, не пряча уже загруженный список. */
     fun refresh() {
-        loadTasks()
+        loadTasks(showFullScreenLoading = false)
     }
 
     private fun groupTasksByStatus(tasks: List<TaskRowUi>): List<TaskGroupUi> {

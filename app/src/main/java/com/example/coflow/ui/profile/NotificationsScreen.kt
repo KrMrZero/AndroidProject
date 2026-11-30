@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.coflow.R
 import com.example.coflow.ui.components.CoFlowGlassCard
 import com.example.coflow.ui.components.CoFlowScreenHeader
 import com.example.coflow.ui.theme.CoFlowColors
@@ -106,7 +108,7 @@ fun NotificationsScreen(
                     .padding(horizontal = CoFlowSpacing.ScreenHorizontal),
         ) {
             CoFlowScreenHeader(
-                title = "Уведомления",
+                title = stringResource(R.string.notifications_header),
                 onBackClick = onBackClick,
             )
 
@@ -126,7 +128,12 @@ fun NotificationsScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = state.errorMessage ?: "Пока нет уведомлений",
+                            text =
+                                when {
+                                    state.errorMessageResId != null -> stringResource(state.errorMessageResId)
+                                    state.errorMessage != null -> state.errorMessage
+                                    else -> stringResource(R.string.notifications_empty)
+                                },
                             fontSize = 14.sp,
                             textAlign = TextAlign.Center,
                             color = CoFlowColors.TextSecondary,
@@ -162,7 +169,7 @@ fun NotificationsScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
                                         Text(
-                                            text = "Показать ещё",
+                                            text = stringResource(R.string.notifications_load_more),
                                             fontSize = 14.sp,
                                             textAlign = TextAlign.Center,
                                             color = CoFlowColors.TextPrimary,
@@ -182,7 +189,7 @@ fun NotificationsScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "Отметить прочитанным всё",
+                    text = stringResource(R.string.notifications_mark_all_read),
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
                     textDecoration = TextDecoration.Underline,
@@ -222,7 +229,14 @@ private fun NotificationCard(notification: NotificationUi) {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = if (notification.isRead) "Прочитано" else "Не прочитано",
+                text =
+                    stringResource(
+                        if (notification.isRead) {
+                            R.string.notifications_status_read
+                        } else {
+                            R.string.notifications_status_unread
+                        },
+                    ),
                 fontSize = 12.sp,
                 fontWeight = if (notification.isRead) FontWeight.Normal else FontWeight.SemiBold,
                 color = if (notification.isRead) CoFlowColors.TextSecondary else CoFlowColors.TextPrimary,

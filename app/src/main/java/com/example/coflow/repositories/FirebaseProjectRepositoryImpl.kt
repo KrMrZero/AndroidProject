@@ -315,6 +315,7 @@ private fun ProjectUpdateDto.toUpdateMap(): Map<String, Any> =
     buildMap {
         title?.let { put("title", it) }
         description?.let { put("description", it) }
+        ownerId?.let { put("ownerId", it) }
         if (isNotEmpty()) {
             put("updatedAt", LocalDateTime.now(ZoneOffset.UTC).toTimestamp())
         }

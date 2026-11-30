@@ -2,7 +2,9 @@ package com.example.coflow.ui.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.coflow.R
 import com.example.coflow.repositories.AuthRepository
+import com.example.coflow.repositories.DeleteAccountResult
 import com.example.coflow.repositories.FirebaseAuthRepositoryImpl
 import com.example.coflow.repositories.FirebaseUserRepositoryImpl
 import com.example.coflow.repositories.UserRepository
@@ -21,8 +23,6 @@ import kotlinx.coroutines.launch
  *
  * Точка непрочитанных на колокольчике приходит параметром из MainActivity
  * (общий NotificationsViewModel), в этом состоянии её нет.
- *
- * TODO(профиль): «Сменить пароль» — метод changePassword в AuthRepository + диалог.
  */
 
 /**
@@ -36,11 +36,17 @@ data class ProfileUiState(
     val email: String = "",
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
+    val errorMessageResId: Int? = null,
     val isLoggedOut: Boolean = false,
     val isDeletingAccount: Boolean = false,
     val deleteAccountError: String? = null,
+    val deleteAccountErrorResId: Int? = null,
     val isAccountDeleted: Boolean = false,
-)
+    val deletionBlockedProjectTitles: List<String> = emptyList(),
+) {
+    /** Удаление заблокировано: нужно назначить нового админа в проектах. */
+    val isDeletionBlocked: Boolean get() = deletionBlockedProjectTitles.isNotEmpty()
+}
 
 /**
  * Логика главного экрана профиля.
@@ -63,14 +69,14 @@ class ProfileViewModel(
     /** Перечитывает профиль текущего пользователя. */
     fun refresh() {
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, errorMessage = null) }
+            _state.update { it.copy(isLoading = true, errorMessage = null, errorMessageResId = null) }
 
             val uid = authRepository.getCurrentUserUid()
             if (uid.isNullOrBlank()) {
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = "Пользователь не авторизован",
+                        errorMessageResId = R.string.profile_error_not_authorized,
                     )
                 }
                 return@launch
@@ -91,7 +97,8 @@ class ProfileViewModel(
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = error.message ?: "Не удалось загрузить профиль",
+                            errorMessage = error.message,
+                            errorMessageResId = if (error.message == null) R.string.profile_error_load else null,
                         )
                     }
                 }
@@ -104,7 +111,10 @@ class ProfileViewModel(
             .onSuccess { _state.update { it.copy(isLoggedOut = true) } }
             .onFailure { error ->
                 _state.update {
-                    it.copy(errorMessage = error.message ?: "Не удалось выйти из аккаунта")
+                    it.copy(
+                        errorMessage = error.message,
+                        errorMessageResId = if (error.message == null) R.string.profile_error_logout else null,
+                    )
                 }
             }
     }
@@ -123,12 +133,18 @@ class ProfileViewModel(
     fun deleteAccount(password: String) {
         if (_state.value.isDeletingAccount) return
 
-        _state.update { it.copy(isDeletingAccount = true, deleteAccountError = null) }
+        _state.update {
+            it.copy(
+                isDeletingAccount = true,
+                deleteAccountError = null,
+                deleteAccountErrorResId = null,
+                deletionBlockedProjectTitles = emptyList(),
+            )
+        }
 
         viewModelScope.launch {
-            authRepository
-                .deleteAccount(password)
-                .onSuccess {
+            when (val result = authRepository.deleteAccount(password)) {
+                is DeleteAccountResult.Success -> {
                     _state.update {
                         it.copy(
                             isDeletingAccount = false,
@@ -136,20 +152,38 @@ class ProfileViewModel(
                             isAccountDeleted = true,
                         )
                     }
-                }.onFailure { error ->
+                }
+
+                is DeleteAccountResult.Blocked -> {
                     _state.update {
                         it.copy(
                             isDeletingAccount = false,
-                            deleteAccountError = error.message ?: "Не удалось удалить аккаунт",
+                            deletionBlockedProjectTitles = result.projectTitles,
                         )
                     }
                 }
+
+                is DeleteAccountResult.Failure -> {
+                    _state.update {
+                        it.copy(
+                            isDeletingAccount = false,
+                            deleteAccountError = result.message.takeIf { msg -> msg.isNotBlank() },
+                            deleteAccountErrorResId = if (result.message.isBlank()) R.string.profile_error_delete else null,
+                        )
+                    }
+                }
+            }
         }
     }
 
     /** Сбрасывает ошибку удаления аккаунта. */
     fun consumeDeleteAccountError() {
-        _state.update { it.copy(deleteAccountError = null) }
+        _state.update { it.copy(deleteAccountError = null, deleteAccountErrorResId = null) }
+    }
+
+    /** Сбрасывает флаг блокировки удаления после закрытия окна. */
+    fun consumeDeletionBlocked() {
+        _state.update { it.copy(deletionBlockedProjectTitles = emptyList()) }
     }
 
     /** Сбрасывает флаг удаления аккаунта после навигации. */

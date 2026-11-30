@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -50,11 +51,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.coflow.R
+import com.example.coflow.ui.components.AccountDeletionBlockedDialog
 import com.example.coflow.ui.components.CoFlowGlassCard
 import com.example.coflow.ui.components.CoFlowScreenHeader
 import com.example.coflow.ui.components.NotificationBell
 import com.example.coflow.ui.components.ProfileIconBadge
-import com.example.coflow.ui.components.ProfileMenuDivider
 import com.example.coflow.ui.components.ProfileMenuRow
 import com.example.coflow.ui.components.ProfileTextField
 import com.example.coflow.ui.theme.CoFlowColors
@@ -65,13 +67,12 @@ import com.example.coflow.ui.theme.coFlowTasksBackgroundBrush
 /*
  * Экран «Мой профиль».
  *
- * Уже работает: загрузка имени/почты, выход, удаление аккаунта с подтверждением,
+ * Уже работает: загрузка имени/почты, выход и удаление аккаунта с подтверждением,
  * переходы в редактирование и уведомления.
  *
  * Доделать:
- * 1) «Сменить пароль»: сейчас внешний колбэк, нужен диалог + метод в AuthRepository;
- * 2) аватар: в карточке иконка, при необходимости — фото из Storage;
- * 3) строки: вынести подписи в strings.xml.
+ * 1) аватар: в карточке иконка, при необходимости — фото из Storage;
+ * 2) строки: вынести подписи в strings.xml.
  *
  * Экраны уведомлений лежат в NotificationsScreen.kt / NotificationsViewModel.kt.
  * Общие элементы профиля — в ui/components (CoFlowLayouts.kt, CoFlowInputs.kt).
@@ -87,7 +88,6 @@ import com.example.coflow.ui.theme.coFlowTasksBackgroundBrush
 fun ProfileRoute(
     onNavigateToNotifications: () -> Unit,
     onNavigateToEditProfile: () -> Unit,
-    onChangePasswordClick: () -> Unit,
     onAccountDeleted: () -> Unit,
     onLoggedOut: () -> Unit,
     hasUnreadNotifications: Boolean = false,
@@ -97,6 +97,7 @@ fun ProfileRoute(
 
     var showDeleteDialog by remember { mutableStateOf(false) }
     var deletePassword by remember { mutableStateOf("") }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.isLoggedOut) {
         if (state.isLoggedOut) {
@@ -109,6 +110,14 @@ fun ProfileRoute(
         if (state.isAccountDeleted) {
             viewModel.consumeAccountDeleted()
             onAccountDeleted()
+        }
+    }
+
+    // Удаление заблокировано: закрываем окно с паролем и показываем предупреждение.
+    LaunchedEffect(state.deletionBlockedProjectTitles) {
+        if (state.deletionBlockedProjectTitles.isNotEmpty()) {
+            showDeleteDialog = false
+            deletePassword = ""
         }
     }
 
@@ -131,10 +140,40 @@ fun ProfileRoute(
         hasUnreadNotifications = hasUnreadNotifications,
         onEditProfileClick = onNavigateToEditProfile,
         onNotificationsClick = onNavigateToNotifications,
-        onLogoutClick = viewModel::logout,
-        onChangePasswordClick = onChangePasswordClick,
+        onLogoutClick = { showLogoutDialog = true },
         onDeleteAccountClick = { showDeleteDialog = true },
     )
+
+    // Подтверждение выхода из аккаунта
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = { Text(text = stringResource(R.string.profile_logout_dialog_title), color = CoFlowColors.TextPrimary) },
+            text = {
+                Text(
+                    text = stringResource(R.string.profile_logout_dialog_message),
+                    fontSize = 13.sp,
+                    color = CoFlowColors.TextSecondary,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        viewModel.logout()
+                    },
+                ) {
+                    Text(text = stringResource(R.string.profile_logout_confirm), color = CoFlowColors.Blue)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text(text = stringResource(R.string.common_cancel), color = CoFlowColors.TextSecondary)
+                }
+            },
+            containerColor = Color(0xFFF4F7FF),
+        )
+    }
 
     // Подтверждение удаления аккаунта
     if (showDeleteDialog) {
@@ -146,11 +185,11 @@ fun ProfileRoute(
                     viewModel.consumeDeleteAccountError()
                 }
             },
-            title = { Text(text = "Удалить аккаунт?", color = CoFlowColors.TextPrimary) },
+            title = { Text(text = stringResource(R.string.profile_delete_dialog_title), color = CoFlowColors.TextPrimary) },
             text = {
                 Column {
                     Text(
-                        text = "Профиль и участие в проектах будут удалены безвозвратно. Для подтверждения введите пароль.",
+                        text = stringResource(R.string.profile_delete_dialog_message),
                         fontSize = 13.sp,
                         color = CoFlowColors.TextSecondary,
                     )
@@ -161,8 +200,8 @@ fun ProfileRoute(
                             deletePassword = it
                             viewModel.consumeDeleteAccountError()
                         },
-                        label = "Пароль",
-                        placeholder = "Введите пароль",
+                        label = stringResource(R.string.profile_delete_password_label),
+                        placeholder = stringResource(R.string.profile_delete_password_placeholder),
                         leadingIcon = Icons.Outlined.Lock,
                         isError = state.deleteAccountError != null,
                         supportingText = state.deleteAccountError,
@@ -177,7 +216,10 @@ fun ProfileRoute(
                     enabled = !state.isDeletingAccount && deletePassword.isNotBlank(),
                 ) {
                     Text(
-                        text = if (state.isDeletingAccount) "Удаление..." else "Удалить",
+                        text =
+                            stringResource(
+                                if (state.isDeletingAccount) R.string.profile_delete_in_progress else R.string.profile_delete_confirm,
+                            ),
                         color = CoFlowColors.Error,
                     )
                 }
@@ -191,10 +233,18 @@ fun ProfileRoute(
                     },
                     enabled = !state.isDeletingAccount,
                 ) {
-                    Text(text = "Отмена", color = CoFlowColors.Blue)
+                    Text(text = stringResource(R.string.common_cancel), color = CoFlowColors.Blue)
                 }
             },
             containerColor = Color(0xFFF4F7FF),
+        )
+    }
+
+    // Удаление заблокировано: пользователь — последний админ в проектах
+    if (state.isDeletionBlocked) {
+        AccountDeletionBlockedDialog(
+            projectTitles = state.deletionBlockedProjectTitles,
+            onDismiss = { viewModel.consumeDeletionBlocked() },
         )
     }
 }
@@ -205,7 +255,6 @@ fun ProfileScreen(
     onEditProfileClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onLogoutClick: () -> Unit,
-    onChangePasswordClick: () -> Unit,
     onDeleteAccountClick: () -> Unit,
     hasUnreadNotifications: Boolean = false,
 ) {
@@ -222,8 +271,8 @@ fun ProfileScreen(
                     .padding(horizontal = CoFlowSpacing.ScreenHorizontal),
         ) {
             CoFlowScreenHeader(
-                title = "Мой профиль",
-                subtitle = "Личные данные и настройки",
+                title = stringResource(R.string.profile_header),
+                subtitle = stringResource(R.string.profile_subtitle),
                 trailingContent = {
                     NotificationBell(
                         hasUnread = hasUnreadNotifications,
@@ -251,24 +300,16 @@ fun ProfileScreen(
                 // Действия с аккаунтом
                 CoFlowGlassCard(modifier = Modifier.fillMaxWidth()) {
                     ProfileMenuRow(
-                        title = "Выйти из аккаунта",
+                        title = stringResource(R.string.profile_action_logout),
                         onClick = onLogoutClick,
                         trailing = { ProfileIconBadge(icon = Icons.AutoMirrored.Outlined.Logout) },
-                    )
-                    ProfileMenuDivider()
-                    // TODO(профиль): сейчас только колбэк в MainActivity (Toast).
-                    //  Нужен диалог ввода пароля + AuthRepository.changePassword().
-                    ProfileMenuRow(
-                        title = "Сменить пароль",
-                        onClick = onChangePasswordClick,
-                        trailing = { ProfileIconBadge(icon = Icons.Outlined.Lock) },
                     )
                 }
 
                 // Удаление аккаунта
                 CoFlowGlassCard(modifier = Modifier.fillMaxWidth()) {
                     ProfileMenuRow(
-                        title = "Удалить аккаунт",
+                        title = stringResource(R.string.profile_action_delete),
                         leadingIcon = Icons.Outlined.DeleteOutline,
                         iconTint = CoFlowColors.Error,
                         titleColor = CoFlowColors.Error,
@@ -336,7 +377,7 @@ private fun ProfileUserCard(
                     )
                 } else {
                     Text(
-                        text = name.ifBlank { "Пользователь" },
+                        text = name.ifBlank { stringResource(R.string.profile_fallback_name) },
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = CoFlowColors.TextPrimary,
@@ -345,7 +386,7 @@ private fun ProfileUserCard(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = email.ifBlank { "Почта не указана" },
+                        text = email.ifBlank { stringResource(R.string.profile_no_email) },
                         fontSize = 12.sp,
                         color = CoFlowColors.TextSecondary,
                         maxLines = 1,
@@ -375,7 +416,6 @@ private fun ProfileScreenPreview() {
             onEditProfileClick = {},
             onNotificationsClick = {},
             onLogoutClick = {},
-            onChangePasswordClick = {},
             onDeleteAccountClick = {},
         )
     }

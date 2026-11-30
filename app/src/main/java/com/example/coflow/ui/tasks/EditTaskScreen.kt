@@ -62,6 +62,12 @@ fun EditTaskScreen(
 ) {
     val focusManager = LocalFocusManager.current
 
+    // Пока задача «в процессе», проект, исполнителей и дату менять нельзя.
+    val scheduleFieldsEnabled = !state.isScheduleLocked
+
+    // Если задача открыта из проекта, проект в форме зафиксирован.
+    val projectFieldEnabled = scheduleFieldsEnabled && !state.isProjectLocked
+
     // Возвращаем пользователя на предыдущий экран системной кнопкой «Назад».
     BackHandler(onBack = onBackClick)
 
@@ -130,6 +136,7 @@ fun EditTaskScreen(
                         leadingIcon = "person",
                         trailingIcon = "chevron",
                         onClick = onNavigateToAssignees,
+                        enabled = scheduleFieldsEnabled,
                     )
 
                     CoFlowGlassTextField(
@@ -138,8 +145,9 @@ fun EditTaskScreen(
                         onValueChange = onProjectChange,
                         placeholder = stringResource(R.string.creation_task_project_placeholder),
                         leadingIcon = "folder",
-                        trailingIcon = "chevron",
+                        trailingIcon = if (projectFieldEnabled) "chevron" else null,
                         onClick = onNavigateToProject,
+                        enabled = projectFieldEnabled,
                     )
 
                     CoFlowGlassTextField(
@@ -159,6 +167,7 @@ fun EditTaskScreen(
                             KeyboardActions(
                                 onDone = { focusManager.clearFocus() },
                             ),
+                        enabled = scheduleFieldsEnabled,
                     )
 
                     Spacer(modifier = Modifier.size(4.dp))
@@ -204,13 +213,18 @@ fun EditTaskRoute(
     onNavigateToAssignees: () -> Unit,
     onNavigateToProject: () -> Unit,
     onNavigateToDate: () -> Unit,
-    // viewModel: EditTaskViewModel = viewModel(),
+    // Непусто, если редактирование открыто из конкретного проекта:
+    // тогда поле проекта в форме заблокировано.
+    lockedProjectId: String = "",
     viewModel: EditTaskViewModel =
         viewModel(
             factory =
                 viewModelFactory {
                     initializer {
-                        EditTaskViewModel(createSavedStateHandle())
+                        EditTaskViewModel(
+                            savedStateHandle = createSavedStateHandle(),
+                            lockedProjectId = lockedProjectId,
+                        )
                     }
                 },
         ),
@@ -242,15 +256,15 @@ fun EditTaskRoute(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.confirmDelete { taskId ->
-                            Toast
-                                .makeText(
-                                    context,
-                                    deleteConfirmText,
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            onTaskDeleted(taskId)
-                        }
+                        viewModel.confirmDelete(
+                            onTaskDeleted = { taskId ->
+                                Toast.makeText(context, deleteConfirmText, Toast.LENGTH_SHORT).show()
+                            },
+                            onBack = {
+                                onNavigateBack()
+                                onNavigateBack()
+                            },
+                        )
                     },
                 ) {
                     Text(stringResource(R.string.edit_task_delete_confirm))
