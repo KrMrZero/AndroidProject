@@ -454,7 +454,12 @@ class MainActivity : ComponentActivity() {
                                     // Создание задачи
                                     composable(Screen.CREATE_TASK) {
                                         CreateTaskRoute(
-                                            onBackClick = { navController.safePopBackStack() },
+                                            onBackClick = {
+                                                // При выходе из окна создания задачи (отмена)
+                                                // сбрасываем форму целиком.
+                                                createTaskViewModel.resetForm()
+                                                navController.safePopBackStack()
+                                            },
                                             onTaskCreated = {
                                                 tasksViewModel.refresh()
                                                 navController.safePopBackStack()

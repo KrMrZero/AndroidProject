@@ -139,6 +139,12 @@ class CreateTaskViewModel(
     private val _state = MutableStateFlow(CreateTaskUiState())
     val state: StateFlow<CreateTaskUiState> = _state.asStateFlow()
 
+    /** Полный список доступных пользователю проектов (до фильтрации по исполнителям). */
+    private var accessibleProjectItems: List<ProjectItem> = emptyList()
+
+    /** projectId -> множество userId участников проекта (включая владельца). */
+    private var projectMemberIds: Map<String, Set<String>> = emptyMap()
+
     init {
         loadAssignees()
         loadProjects()
@@ -231,6 +237,7 @@ class CreateTaskViewModel(
             try {
                 val uid = authRepository.getCurrentUserUid().orEmpty()
                 val projectItems = mutableListOf<ProjectItem>()
+                val memberMap = mutableMapOf<String, Set<String>>()
 
                 if (uid.isNotBlank()) {
                     val userProjectsResult = projectRepository.getByUserId(uid)
@@ -254,18 +261,23 @@ class CreateTaskViewModel(
                                 ownerProjectsResult.getOrDefault(emptyList())
                         ).distinctBy { it.id }
                             .filterNot { it.isDeleted }
-                            .map { ProjectItem(id = it.id, title = it.title) }
 
-                    projectItems.addAll(projects)
+                    projectItems.addAll(projects.map { ProjectItem(id = it.id, title = it.title) })
+
+                    projects.forEach { project ->
+                        val members = mutableSetOf<String>()
+                        if (project.ownerId.isNotBlank()) members.add(project.ownerId)
+                        membershipRepository.getByProjectId(project.id).getOrNull()?.forEach { membership ->
+                            if (membership.userId.isNotBlank()) members.add(membership.userId)
+                        }
+                        memberMap[project.id] = members
+                    }
                 }
 
-                _state.update {
-                    it.copy(
-                        allProjectItems = projectItems,
-                        allProjects = projectItems.map { item -> item.title }.distinct(),
-                        isLoadingProjects = false,
-                    )
-                }
+                accessibleProjectItems = projectItems
+                projectMemberIds = memberMap
+                applyProjectFilter()
+                _state.update { it.copy(isLoadingProjects = false) }
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
@@ -278,8 +290,30 @@ class CreateTaskViewModel(
         }
     }
 
-    public fun refreshProjects(){
+    public fun refreshProjects() {
         loadProjects()
+    }
+
+    private fun applyProjectFilter() {
+        val assigneeIds =
+            _state.value.assignees
+                .map { it.id }
+                .toSet()
+        val filtered =
+            if (assigneeIds.isEmpty()) {
+                accessibleProjectItems
+            } else {
+                accessibleProjectItems.filter { item ->
+                    val members = projectMemberIds[item.id].orEmpty()
+                    assigneeIds.all { it in members }
+                }
+            }
+        _state.update {
+            it.copy(
+                allProjectItems = filtered,
+                allProjects = filtered.map { item -> item.title }.distinct(),
+            )
+        }
     }
 
     private fun getInitials(name: String): String {
@@ -340,6 +374,7 @@ class CreateTaskViewModel(
                 pendingAssigneeIds = assignees.map { a -> a.id }.toSet(),
             )
         }
+        applyProjectFilter()
     }
 
     fun cancelAssigneeSelection() {
@@ -376,11 +411,12 @@ class CreateTaskViewModel(
                 it.copy(
                     project = finalTitle,
                     selectedProjectId = finalId,
+                    pendingProject = finalTitle,
+                    pendingProjectId = finalId,
                 )
             }
             loadAssignees(finalId)
         }
-        _state.update { it.copy(pendingProject = "", pendingProjectId = "") }
     }
 
     fun cancelProjectSelection() {
