@@ -377,10 +377,9 @@ class TasksScreenViewModel(
             val uid = currentUid
 
             if (state.selectedFilters.contains("MINE") && uid != null) {
-                filtered =
-                    filtered.filter {
-                        it.authorId == uid || it.assigneeId.contains(uid)
-                    }
+                // Фильтр «Мои» показывает только задачи, где я исполнитель (assignee).
+                // Авторство задачи во внимание не принимается.
+                filtered = filtered.filter { it.assigneeId.contains(uid) }
             }
 
             val selectedProjectIds =
