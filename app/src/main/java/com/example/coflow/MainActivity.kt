@@ -133,6 +133,10 @@ class MainActivity : ComponentActivity() {
                         // останутся данные предыдущего пользователя.
                         LaunchedEffect(Unit) {
                             tasksViewModel.refresh()
+                            // CreateTaskViewModel тоже Activity-scoped: без сброса
+                            // экраны выбора проекта и исполнителя показывают
+                            // проекты и участников предыдущего аккаунта.
+                            createTaskViewModel.resetForm()
                         }
 
                         // Счётчик непрочитанных обновляем при каждом возврате
