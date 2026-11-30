@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.coflow.R
 import com.example.coflow.repositories.AuthRepository
+import com.example.coflow.repositories.DeleteAccountResult
 import com.example.coflow.repositories.FirebaseAuthRepositoryImpl
 import com.example.coflow.repositories.FirebaseUserRepositoryImpl
 import com.example.coflow.repositories.UserRepository
@@ -41,7 +42,11 @@ data class ProfileUiState(
     val deleteAccountError: String? = null,
     val deleteAccountErrorResId: Int? = null,
     val isAccountDeleted: Boolean = false,
-)
+    val deletionBlockedProjectTitles: List<String> = emptyList(),
+) {
+    /** Удаление заблокировано: нужно назначить нового админа в проектах. */
+    val isDeletionBlocked: Boolean get() = deletionBlockedProjectTitles.isNotEmpty()
+}
 
 /**
  * Логика главного экрана профиля.
@@ -128,12 +133,18 @@ class ProfileViewModel(
     fun deleteAccount(password: String) {
         if (_state.value.isDeletingAccount) return
 
-        _state.update { it.copy(isDeletingAccount = true, deleteAccountError = null, deleteAccountErrorResId = null) }
+        _state.update {
+            it.copy(
+                isDeletingAccount = true,
+                deleteAccountError = null,
+                deleteAccountErrorResId = null,
+                deletionBlockedProjectTitles = emptyList(),
+            )
+        }
 
         viewModelScope.launch {
-            authRepository
-                .deleteAccount(password)
-                .onSuccess {
+            when (val result = authRepository.deleteAccount(password)) {
+                is DeleteAccountResult.Success ->
                     _state.update {
                         it.copy(
                             isDeletingAccount = false,
@@ -141,21 +152,35 @@ class ProfileViewModel(
                             isAccountDeleted = true,
                         )
                     }
-                }.onFailure { error ->
+
+                is DeleteAccountResult.Blocked ->
                     _state.update {
                         it.copy(
                             isDeletingAccount = false,
-                            deleteAccountError = error.message,
-                            deleteAccountErrorResId = if (error.message == null) R.string.profile_error_delete else null,
+                            deletionBlockedProjectTitles = result.projectTitles,
                         )
                     }
-                }
+
+                is DeleteAccountResult.Failure ->
+                    _state.update {
+                        it.copy(
+                            isDeletingAccount = false,
+                            deleteAccountError = result.message.takeIf { msg -> msg.isNotBlank() },
+                            deleteAccountErrorResId = if (result.message.isBlank()) R.string.profile_error_delete else null,
+                        )
+                    }
+            }
         }
     }
 
     /** Сбрасывает ошибку удаления аккаунта. */
     fun consumeDeleteAccountError() {
         _state.update { it.copy(deleteAccountError = null, deleteAccountErrorResId = null) }
+    }
+
+    /** Сбрасывает флаг блокировки удаления после закрытия окна. */
+    fun consumeDeletionBlocked() {
+        _state.update { it.copy(deletionBlockedProjectTitles = emptyList()) }
     }
 
     /** Сбрасывает флаг удаления аккаунта после навигации. */
